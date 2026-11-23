@@ -14,6 +14,7 @@ use App\Models\Siswa;
 use App\Models\LabkompPeminjaman;
 use App\Models\LabkompPeminjamanItem;
 use Illuminate\Support\Str;
+use App\Models\BookingRuangan;
 
 /**
  * Impor CSV / XLSX (jenis file dideteksi dari isi, bukan ekstensi).
@@ -31,7 +32,8 @@ class CsvImporter
         'inventaris' => 'Database sarpras (inventaris)',
         'barang_pinjaman' => 'Barang pinjaman (Peminjaman Aset)',
         'labkomp_items' => 'Inventaris Lab Komp',
-        'labkomp_peminjaman' => 'Riwayat peminjaman Lab Komp',
+        'labkomp_peminjaman' => 'Riwayat peminjaman barang Lab Komp',
+        'booking' => 'Riwayat booking ruangan',
     ];
 
     public const COLUMNS = [
@@ -43,8 +45,8 @@ class CsvImporter
         'inventaris' => ['id', 'nama_barang', 'merk', 'kondisi', 'lokasi', 'tahun_pengadaan', 'sumber_dana', 'sub_bidang', 'jumlah_total', 'jumlah_dipinjam'],
         'barang_pinjaman' => ['id', 'nama_barang', 'merk', 'kondisi', 'lokasi', 'tahun_pengadaan', 'sumber_dana', 'sub_bidang', 'jumlah_total'],
         'labkomp_items' => ['id', 'nama_barang', 'stok', 'satuan', 'kondisi', 'lokasi', 'catatan'],
-        // 1 baris = 1 barang dalam 1 peminjaman; baris dengan id sama digabung jadi 1 peminjaman
         'labkomp_peminjaman' => ['id', 'nama_peminjam', 'email_peminjam', 'tgl_pinjam', 'tgl_kembali', 'status', 'catatan', 'kode_barang', 'nama_barang', 'qty'],
+        'booking' => ['nama_pemesan', 'email', 'eksternal', 'nama_kegiatan', 'tanggal', 'waktu_mulai', 'waktu_selesai', 'catatan_tambahan', 'status', 'alasan_penolakan'],
     ];
 
     public const REQUIRED = [
@@ -57,6 +59,7 @@ class CsvImporter
         'barang_pinjaman' => ['nama_barang', 'sub_bidang', 'jumlah_total'],
         'labkomp_items' => ['nama_barang', 'stok'],
         'labkomp_peminjaman' => ['id', 'nama_peminjam', 'tgl_pinjam', 'status', 'nama_barang', 'qty'],
+        'booking' => ['nama_pemesan', 'nama_kegiatan', 'tanggal', 'waktu_mulai', 'waktu_selesai', 'status'],
     ];
 
     /** Template = header saja (tanpa baris contoh). Contoh format ada di sheet "petunjuk" (NOTES). */
@@ -70,6 +73,7 @@ class CsvImporter
         'barang_pinjaman' => [],
         'labkomp_items' => [],
         'labkomp_peminjaman' => [],
+        'booking' => [],
     ];
 
     public const NOTES = [
@@ -119,6 +123,14 @@ class CsvImporter
             'qty bulat >= 1. Impor ini TIDAK mengubah stok barang',
             'tanggal: DD-MM-YYYY. mode Ganti ditolak kalau ada yang masih dipinjam',
         ],
+        'booking' => [
+            'Untuk memasukkan RIWAYAT booking lama. Tidak ada kolom id: nomor (BK-xxxxx) dibuat otomatis oleh sistem',
+            'tanggal: DD-MM-YYYY. waktu_mulai / waktu_selesai: HH:MM (mis. 07:30); waktu_selesai harus setelah waktu_mulai',
+            'status: pending / disetujui / ditolak',
+            'eksternal: ya / tidak (kosong = tidak). email boleh kosong',
+            'Jadwal bentrok TIDAK dicek: semua baris masuk apa adanya',
+            'mode Ganti ditolak kalau masih ada pengajuan pending. Mode Tambah dengan file yang sama dua kali = data dobel',
+        ],
     ];
 
     public const DATE_FORMATS = ['d-m-Y' => 'DD-MM-YYYY', 'Y-m-d' => 'YYYY-MM-DD', 'd/m/Y' => 'DD/MM/YYYY', 'm/d/Y' => 'MM/DD/YYYY'];
@@ -167,6 +179,7 @@ class CsvImporter
             'barang_pinjaman' => $this->parseInventaris($rows),
             'labkomp_items' => $this->parseLabkompItems($rows),
             'labkomp_peminjaman' => $this->parseLabkompPeminjaman($rows, $dateFormat),
+            'booking' => $this->parseBooking($rows, $dateFormat),
         };
 
         if ($errors || ! $valid) {
@@ -174,6 +187,9 @@ class CsvImporter
         }
 
         if ($type === 'barang_pinjaman' && ($guard = $this->guardBarangPinjaman($valid, $replace))) {
+            return ['inserted' => 0, 'errors' => $guard];
+        }
+        if ($type === 'booking' && ($guard = $this->guardBooking($replace))) {
             return ['inserted' => 0, 'errors' => $guard];
         }
         if (str_starts_with($type, 'labkomp_') && ($guard = $this->guardLabkomp($type, $replace))) {
@@ -192,6 +208,7 @@ class CsvImporter
                 'barang_pinjaman' => BarangPinjaman::class,
                 'labkomp_items' => LabkompItem::class,
                 'labkomp_peminjaman' => LabkompPeminjaman::class,
+                'booking' => BookingRuangan::class,
             };
             if ($replace) {
                 if ($type === 'labkomp_peminjaman') {
@@ -310,7 +327,9 @@ class CsvImporter
             return '';
         }
         if (is_numeric($v) && \PhpOffice\PhpSpreadsheet\Shared\Date::isDateTime($cell)) {
-            return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($v)->format('Y-m-d');
+            $dt = \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($v);
+
+            return (float) $v < 1 ? $dt->format('H:i') : $dt->format('Y-m-d');   // < 1 = sel berisi jam saja
         }
         if (is_float($v) && floor($v) === $v) {
             return (string) (int) $v; // 1.0 -> "1"
@@ -799,13 +818,100 @@ class CsvImporter
             'labkomp_items' => LabkompItem::orderBy('kode')->get()
                 ->map(fn ($i) => [$i->kode, $i->nama_barang, $i->stok, $i->satuan, $i->kondisi, $i->lokasi, $i->catatan])
                 ->all(),
+
             'labkomp_peminjaman' => LabkompPeminjaman::with('items')->orderBy('tgl_pinjam')->orderBy('id')->get()
                 ->flatMap(fn ($p) => $p->items->map(fn ($it) => [
                     $p->kode, $p->nama_peminjam, $p->email_peminjam, $f($p->tgl_pinjam), $f($p->tgl_kembali),
                     $p->status, $p->catatan, $it->kode_barang, $it->nama_barang, $it->qty,
                 ]))->all(),
             default => [],
+
+            'booking' => BookingRuangan::orderBy('tanggal')->orderBy('waktu_mulai')->orderBy('id')->get()
+                ->map(fn ($b) => [
+                    $b->nama_pemesan, $b->email, $b->eksternal ? 'ya' : 'tidak', $b->nama_kegiatan,
+                    $f($b->tanggal), substr($b->waktu_mulai, 0, 5), substr($b->waktu_selesai, 0, 5),
+                    $b->catatan_tambahan, $b->status, $b->alasan_penolakan,
+                ])->all(),
         };
+    }
+
+    private function parseBooking(array $rows, string $fmt): array
+    {
+        $ok = $err = [];
+        foreach ($rows as $n => $r) {
+            $pemesan = $r['nama_pemesan'] ?? '';
+            $kegiatan = $r['nama_kegiatan'] ?? '';
+            $email = $r['email'] ?? '';
+            $tgl = $this->parseDate(str_replace(['/', '.'], '-', trim($r['tanggal'] ?? '')), $fmt);
+            $mulai = $this->parseTime($r['waktu_mulai'] ?? '');
+            $selesai = $this->parseTime($r['waktu_selesai'] ?? '');
+            $status = $this->pick($r['status'] ?? '', [BookingRuangan::PENDING, BookingRuangan::DISETUJUI, BookingRuangan::DITOLAK]);
+            $ext = $this->parseBool($r['eksternal'] ?? '');
+
+            if ($pemesan === '' || mb_strlen($pemesan) > 255) {
+                $err[] = "Baris {$n}: nama_pemesan kosong / lebih dari 255 karakter.";
+            } elseif ($kegiatan === '' || mb_strlen($kegiatan) > 255) {
+                $err[] = "Baris {$n}: nama_kegiatan kosong / lebih dari 255 karakter.";
+            } elseif ($email !== '' && (mb_strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL))) {
+                $err[] = "Baris {$n}: email '{$email}' tidak valid.";
+            } elseif (! $tgl) {
+                $err[] = "Baris {$n}: tanggal tidak valid (tulis ".self::DATE_FORMATS[$fmt].').';
+            } elseif (! $mulai || ! $selesai) {
+                $err[] = "Baris {$n}: waktu_mulai / waktu_selesai tidak valid (tulis HH:MM, mis. 07:30).";
+            } elseif ($selesai <= $mulai) {
+                $err[] = "Baris {$n}: waktu_selesai harus setelah waktu_mulai.";
+            } elseif (! $status) {
+                $err[] = "Baris {$n}: status '".($r['status'] ?? '')."' harus: pending / disetujui / ditolak.";
+            } elseif ($ext === null) {
+                $err[] = "Baris {$n}: eksternal '".($r['eksternal'] ?? '')."' harus: ya / tidak.";
+            } else {
+                $ok[] = [
+                    'uuid' => (string) Str::uuid(),
+                    'nama_pemesan' => $pemesan,
+                    'email' => $email,
+                    'eksternal' => (int) $ext,
+                    'nama_kegiatan' => $kegiatan,
+                    'tanggal' => $tgl,
+                    'waktu_mulai' => $mulai,
+                    'waktu_selesai' => $selesai,
+                    'catatan_tambahan' => ($r['catatan_tambahan'] ?? '') ?: null,
+                    'status' => $status,
+                    'alasan_penolakan' => ($r['alasan_penolakan'] ?? '') ?: null,
+                ];
+            }
+        }
+
+        return [$ok, $err];
+    }
+
+    /** "7:30" / "07.30" / "07:30:00" -> "07:30:00" (model wajib H:i:s) */
+    private function parseTime(string $v): ?string
+    {
+        if (! preg_match('/^(\d{1,2})[:.](\d{2})(?::(\d{2}))?$/', trim($v), $m)) {
+            return null;
+        }
+        [$h, $i, $s] = [(int) $m[1], (int) $m[2], (int) ($m[3] ?? 0)];
+
+        return ($h > 23 || $i > 59 || $s > 59) ? null : sprintf('%02d:%02d:%02d', $h, $i, $s);
+    }
+
+    private function parseBool(string $v): ?bool
+    {
+        return match (mb_strtolower(trim($v))) {
+            '1', 'ya', 'y', 'true', 'eksternal' => true,
+            '', '0', 'tidak', 't', 'n', 'false', 'internal' => false,
+            default => null,
+        };
+    }
+
+    private function guardBooking(bool $replace): array
+    {
+        if (! $replace) {
+            return [];
+        }
+        $n = BookingRuangan::where('status', BookingRuangan::PENDING)->count();
+
+        return $n ? ["Mode Ganti ditolak: {$n} pengajuan booking masih menunggu persetujuan. Proses dulu atau pakai mode Tambah."] : [];
     }
 
     private function parsePiket(array $rows): array
