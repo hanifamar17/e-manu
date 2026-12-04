@@ -9,7 +9,7 @@ class PerizinanSiswa extends Model
 {
     protected $table = 'perizinan_siswa';
 
-    protected $fillable = ['perizinan_id', 'nisn', 'nama_siswa', 'kelas_umum'];
+    protected $fillable = ['perizinan_id', 'siswa_id', 'nisn', 'nama_siswa', 'kelas_umum'];
 
     public function perizinan(): BelongsTo
     {

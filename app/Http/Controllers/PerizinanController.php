@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kelas;
 use App\Models\Perizinan;
 use App\Models\PerizinanSiswa;
-use App\Models\Siswa;
-use App\Services\KelasMatcher;
+use App\Services\MasterData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -19,7 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Akun dipakai bersama (1 akun guru, 1 akun wali_kelas), jadi identitas orang
- * TIDAK diambil dari login: petugas = ketik manual, pemroses ACC = pilih dari kelas.wali_kelas.
+ * TIDAK diambil dari login: petugas = ketik manual, pemroses ACC = wali kelas dari master data.
  *
  * 1 izin (perizinan) = header; siswa di tabel perizinan_siswa (1..banyak, dalam SATU kelas).
  * ACC / tolak / batal berlaku untuk seluruh izin.
@@ -35,67 +34,69 @@ class PerizinanController extends Controller
         ]);
     }
 
-    public function form(Request $request): View
+    public function form(Request $request, MasterData $master): View
     {
         $nisn = array_filter((array) old('nisn', []));
-        $kelasMap = Kelas::all()->keyBy(fn ($k) => KelasMatcher::key($k->nama_kelas));
-
-        $terpilih = $nisn
-            ? Siswa::whereIn('nisn', $nisn)->get()->map(fn ($s) => $this->bentukSiswa($s, $kelasMap))->values()
-            : collect();
 
         return view('perizinan.form', [
             'durasi' => Perizinan::DURASI,
             'statusPetugas' => Perizinan::STATUS_PETUGAS,
             'defaultStatusPetugas' => $request->user()->role === 'wali_kelas' ? 'wali_kelas' : 'guru',
-            'kelasList' => Siswa::query()->distinct()->orderBy('kelas_umum')->pluck('kelas_umum'),
-            'terpilih' => $terpilih,
+            'kelasList' => $this->siswaMaster($master)->pluck('kelas')->unique()
+                ->sortBy(function ($k) {
+                    preg_match('/^(XII|XI|X|12|11|10)(?![A-Z0-9])\s*(.*)$/i', trim($k), $m);
+                    $tingkat = ['X' => 10, 'XI' => 11, 'XII' => 12][strtoupper($m[1] ?? '')] ?? (int) ($m[1] ?? 99);
+
+                    return sprintf('%02d %s', $tingkat ?: 99, strtoupper($m[2] ?? $k));
+                }, SORT_NATURAL)
+                ->values(),
+            'terpilih' => $this->bentukSiswa($this->siswaMaster($master)->whereIn('nisn', $nisn), $master),
         ]);
     }
 
-    private function bentukSiswa(Siswa $s, $kelasMap): array
+    /** Siswa master yang bisa dipilih: punya NISN dan kelas umum. */
+    private function siswaMaster(MasterData $master): Collection
     {
-        return [
-            'nisn' => $s->nisn,
-            'nama' => $s->nama_siswa,
-            'kelas' => $s->kelas_umum,
-            'wali' => $kelasMap[KelasMatcher::key($s->kelas_umum)]->wali_kelas ?? null,
-        ];
+        return $master->siswa()->filter(fn ($s) => $s['nisn'] && $s['kelas']);
+    }
+
+    private function bentukSiswa(Collection $siswa, MasterData $master): Collection
+    {
+        $kelas = $master->kelas();
+
+        return $siswa->map(fn ($s) => [
+            'nisn' => $s['nisn'],
+            'nama' => $s['nama'],
+            'kelas' => $s['kelas'],
+            'wali' => $kelas[$s['kelas_id']]['wali'] ?? null,
+        ])->values();
     }
 
     /** Autocomplete siswa: nama / awalan nisn. */
-    public function siswa(Request $request): JsonResponse
+    public function siswa(Request $request, MasterData $master): JsonResponse
     {
         $q = trim((string) $request->query('q'));
         if (mb_strlen($q) < 2) {
             return response()->json([]);
         }
-        $like = addcslashes($q, '%_\\');
-        $kelasMap = Kelas::all()->keyBy(fn ($k) => KelasMatcher::key($k->nama_kelas));
 
-        $rows = Siswa::where('nama_siswa', 'like', "%{$like}%")->orWhere('nisn', 'like', "{$like}%")
-            ->orderBy('nama_siswa')->limit(10)->get()
-            ->map(fn ($s) => $this->bentukSiswa($s, $kelasMap));
+        $rows = $this->siswaMaster($master)
+            ->filter(fn ($s) => mb_stripos($s['nama'], $q) !== false || str_starts_with($s['nisn'], $q))
+            ->sortBy('nama')->take(10);
 
-        return response()->json($rows);
+        return response()->json($this->bentukSiswa($rows, $master));
     }
 
     /** Semua siswa satu kelas (tab "Per kelas"). */
-    public function siswaKelas(Request $request): JsonResponse
+    public function siswaKelas(Request $request, MasterData $master): JsonResponse
     {
         $kelas = trim((string) $request->query('kelas'));
-        if ($kelas === '') {
-            return response()->json([]);
-        }
-        $kelasMap = Kelas::all()->keyBy(fn ($k) => KelasMatcher::key($k->nama_kelas));
+        $rows = $this->siswaMaster($master)->where('kelas', $kelas)->sortBy('nama');
 
-        return response()->json(
-            Siswa::where('kelas_umum', $kelas)->orderBy('nama_siswa')->get()
-                ->map(fn ($s) => $this->bentukSiswa($s, $kelasMap))->values()
-        );
+        return response()->json($this->bentukSiswa($rows, $master));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MasterData $master): RedirectResponse
     {
         $d = $request->validate([
             'nisn' => ['required', 'array', 'min:1', 'max:300'],
@@ -115,7 +116,7 @@ class PerizinanController extends Controller
             'nisn.*.distinct' => 'Ada siswa yang terpilih dua kali.',
         ]);
 
-        $siswa = Siswa::whereIn('nisn', $d['nisn'])->get();
+        $siswa = $this->siswaMaster($master)->whereIn('nisn', $d['nisn'])->values();
         if ($siswa->count() !== count($d['nisn'])) {
             return back()->withInput()->withErrors(['nisn' => 'Ada siswa yang tidak ditemukan. Pilih ulang dari pencarian / daftar kelas.']);
         }
@@ -126,7 +127,7 @@ class PerizinanController extends Controller
             return back()->withInput()->withErrors(['jam_selesai' => 'Waktu selesai harus setelah waktu mulai.']);
         }
 
-        $kelasSet = $siswa->pluck('kelas_umum')->unique();
+        $kelasSet = $siswa->pluck('kelas')->unique();
         if ($kelasSet->count() > 1) {
             return back()->withInput()->withErrors(['nisn' => 'Satu izin hanya untuk satu kelas ('.$kelasSet->implode(', ').'). Buat izin terpisah per kelas.']);
         }
@@ -140,15 +141,18 @@ class PerizinanController extends Controller
         }
 
         $need = $request->boolean('need_acc');
-        $wali = KelasMatcher::cari($kelas)?->wali_kelas;
+        $dataKelas = $master->kelas()[$siswa->first()['kelas_id']] ?? null;
+        $wali = $dataKelas['wali'] ?? null;
+        $waliId = $dataKelas['wali_id'] ?? null;
 
         if ($need && ! $wali) {
-            return back()->withInput()->withErrors(['nisn' => "Wali kelas {$kelas} belum terdaftar di data Kelas, jadi ACC belum bisa dikirim. Isi dulu di menu Kelas & Wali Kelas (admin), atau simpan tanpa ACC."]);
+            return back()->withInput()->withErrors(['nisn' => "Wali kelas {$kelas} belum ditetapkan di master data, jadi ACC belum bisa dikirim. Tetapkan dulu di master data, atau simpan tanpa ACC."]);
         }
 
-        $p = DB::transaction(function () use ($d, $siswa, $need, $wali) {
+        $p = DB::transaction(function () use ($d, $siswa, $need, $wali, $waliId) {
             $p = Perizinan::create([
                 'wali_kelas_tujuan' => $wali,
+                'wali_kelas_id' => $waliId,
                 'tanggal_mulai' => $d['tanggal_mulai'],
                 'jam_mulai' => $d['jam_mulai'],
                 'tanggal_selesai' => $d['tanggal_selesai'],
@@ -161,9 +165,10 @@ class PerizinanController extends Controller
                 'status' => $need ? Perizinan::MENUNGGU : Perizinan::AKTIF,
             ]);
             $p->siswa()->createMany($siswa->map(fn ($s) => [
-                'nisn' => $s->nisn,
-                'nama_siswa' => $s->nama_siswa,
-                'kelas_umum' => $s->kelas_umum,
+                'siswa_id' => $s['id'],
+                'nisn' => $s['nisn'],
+                'nama_siswa' => $s['nama'],
+                'kelas_umum' => $s['kelas'],
             ])->all());
 
             return $p;
@@ -406,14 +411,22 @@ class PerizinanController extends Controller
     );
 }
 
-    /** No HP (628xx) wali kelas tujuan dari tabel kelas. */
+    /** No HP (628xx) wali kelas tujuan dari master data. */
     private function hpWali(Perizinan $p): ?string
     {
         if (! $p->wali_kelas_tujuan) {
             return null;
         }
 
-        return Kelas::where('wali_kelas', $p->wali_kelas_tujuan)->whereNotNull('no_hp')->value('no_hp');
+        try {
+            $master = app(MasterData::class);
+            // izin lama (sebelum integrasi) belum punya wali_kelas_id: cocokkan nama
+            $id = $p->wali_kelas_id ?: ($master->kelas()->firstWhere('wali', $p->wali_kelas_tujuan)['wali_id'] ?? null);
+
+            return $id ? ($master->hpGuru()[$id] ?? null) : null;
+        } catch (\RuntimeException $e) {
+            return null;
+        }
     }
 
     /** Layar TV: publik tapi dikunci token rahasia (PERIZINAN_TV_TOKEN -> config emanu.layar_token). */
@@ -475,10 +488,13 @@ class PerizinanController extends Controller
         abort_if($t === '' || ! hash_equals($t, $token), 404);
     }
 
-    /** Nama wali kelas unik dari tabel kelas (pilihan "nama pemroses" / "wali tujuan"). */
-    private function namaWali()
+    /** Nama wali kelas unik dari master data (hanya dipakai izin lama tanpa wali_kelas_tujuan). */
+    private function namaWali(): Collection
     {
-        return Kelas::whereNotNull('wali_kelas')->where('wali_kelas', '!=', '')
-            ->orderBy('wali_kelas')->pluck('wali_kelas')->unique()->values();
+        try {
+            return app(MasterData::class)->kelas()->pluck('wali')->filter()->unique()->sort()->values();
+        } catch (\RuntimeException $e) {
+            return collect();
+        }
     }
 }

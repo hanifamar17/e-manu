@@ -37,7 +37,7 @@
       @if ($hpWali ?? null)
         <p class="mono text-[11px] text-[var(--ink-soft)] m-0 mt-2">Tujuan: +{{ $hpWali }}</p>
       @else
-        <p class="text-sm text-red-600 m-0 mt-2">No HP wali kelas belum terisi di menu Kelas &amp; Wali Kelas (admin). Pesan tetap bisa dikirim: pilih kontak wali kelas sendiri di WhatsApp. Tapi ACC lewat tautan baru bisa dipakai setelah no HP terisi.</p>
+        <p class="text-sm text-red-600 m-0 mt-2">No HP wali kelas belum tersedia dari master data. Pesan tetap bisa dikirim: pilih kontak wali kelas sendiri di WhatsApp. Tapi ACC lewat tautan baru bisa dipakai setelah no HP terisi.</p>
       @endif
       <div class="flex flex-wrap gap-2 mt-4">
         <a href="{{ $waUrl }}" target="_blank" rel="noopener"

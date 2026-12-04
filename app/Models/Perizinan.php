@@ -32,7 +32,7 @@ class Perizinan extends Model
     public const STATUS_PETUGAS = ['guru', 'wali_kelas', 'pembimbing'];
 
     protected $fillable = [
-        'id_perizinan', 'uuid', 'wali_kelas_tujuan',
+        'id_perizinan', 'uuid', 'wali_kelas_tujuan', 'wali_kelas_id',
         'tanggal_mulai', 'jam_mulai', 'tanggal_selesai', 'jam_selesai', 'durasi', 'alasan',
         'petugas', 'status_petugas', 'need_acc', 'status',
         'diproses_oleh', 'tanggal_acc', 'catatan_wali_kelas',
