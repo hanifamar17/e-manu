@@ -1,7 +1,8 @@
 @extends('layouts.app')
-@section('title', 'Ringkasan Peminjaman Aset')
+@section('title', $p->internal ? 'Bukti Peminjaman Aset' : 'Ringkasan Peminjaman Aset')
 
 @section('content')
+<style>@media print { nav, footer, .print\:hidden { display: none !important; } }</style>
 @php
   $lbl = 'block text-[11px] font-bold text-[#a49b8c] uppercase tracking-wider mb-1';
 @endphp
@@ -11,26 +12,32 @@
   @endauth
 
   <div class="mb-10 mt-8">
-    <h1 class="text-2xl font-bold tracking-tight mb-2">Ringkasan Peminjaman</h1>
-    <p class="text-sm text-[#6b6459]">No. Surat: <span class="font-mono font-bold bg-[#e6e0d6]/50 px-1.5 py-0.5">{{ $p->nomor_surat }}</span></p>
+    <h1 class="text-2xl font-bold tracking-tight mb-2">{{ $p->internal ? 'Bukti Peminjaman' : 'Ringkasan Peminjaman' }}</h1>
+    <p class="text-sm text-[#6b6459]">{{ $p->internal ? 'Kode' : 'No. Surat' }}: <span class="font-mono font-bold bg-[#e6e0d6]/50 px-1.5 py-0.5">{{ $p->nomor_surat }}</span></p>
   </div>
 
   <div class="space-y-8">
     <div class="grid grid-cols-2 gap-x-6 gap-y-6">
       <div><span class="{{ $lbl }}">Nama Peminjam</span><p class="text-[14px] font-semibold">{{ $p->nama }}</p></div>
-      <div><span class="{{ $lbl }}">Pekerjaan</span><p class="text-[14px]">{{ $p->pekerjaan }}</p></div>
+      <div><span class="{{ $lbl }}">{{ $p->internal ? 'Unit / Jabatan' : 'Pekerjaan' }}</span><p class="text-[14px]">{{ $p->pekerjaan }}</p></div>
       <div><span class="{{ $lbl }}">No. Telepon</span><p class="text-[14px] font-mono">{{ $p->telepon }}</p></div>
+      @unless ($p->internal)
       <div><span class="{{ $lbl }}">No. Identitas</span><p class="text-[14px] font-mono">{{ $noIdentitas }}</p></div>
       <div><span class="{{ $lbl }}">Jaminan</span>
         <p class="text-[14px]">
           {{ collect([$p->jaminan_identitas ? 'Identitas asli (' . $p->jenis_identitas_jaminan . ')' : null, $p->jaminan_surat ? 'Surat jaminan' : null])->filter()->implode(' + ') }}
         </p></div>
+      @else
+      <div><span class="{{ $lbl }}">Petugas</span><p class="text-[14px]">{{ $p->nama_petugas }}</p></div>
+      @endunless
       <div><span class="{{ $lbl }}">Periode</span><p class="text-[14px] font-semibold">{{ $p->tgl_pinjam->format('d-m-Y') }} s/d {{ $p->tgl_kembali->format('d-m-Y') }}</p></div>
     </div>
 
     <div class="border-t border-[#e6e0d6] pt-6 space-y-6">
       <div><span class="{{ $lbl }}">Lokasi Penggunaan</span><p class="text-[14px]">{{ $p->lokasi_penggunaan }}</p></div>
+      @unless ($p->internal)
       <div><span class="{{ $lbl }}">Alamat Lengkap</span><p class="text-[14px] leading-relaxed">{{ $p->alamat }}</p></div>
+      @endunless
       <div><span class="{{ $lbl }}">Tujuan</span><p class="text-[14px] italic text-[#6b6459]">"{{ $p->tujuan }}"</p></div>
     </div>
 
@@ -52,14 +59,21 @@
     </div>
   </div>
 
-  <div class="mt-12 pt-8 border-t border-[#e6e0d6]">
-    @if ($p->pdf_path)
+  <div class="mt-12 pt-8 border-t border-[#e6e0d6] print:hidden">
+    @if ($p->internal)
+      <p class="text-sm text-[#6b6459] mb-4">Simpan bukti ini. Tunjukkan kode saat pengembalian.</p>
+      <button type="button" onclick="window.print()" class="w-full py-3.5 bg-[var(--ink)] text-[var(--paper)] text-[13px] font-semibold cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.98]">Cetak / Simpan Bukti</button>
+    @elseif ($p->pdf_path)
       <div class="bg-[#f3f0ea] p-5 border border-[#e6e0d6]">
         <p class="text-sm font-medium mb-4">Dokumen peminjaman sudah tersedia.</p>
         <a href="{{ route('peminjaman.preview', $p) }}" target="_blank" rel="noopener"
            onclick="if (this.dataset.busy) return false; this.dataset.busy = 1; setTimeout(() => delete this.dataset.busy, 1500);"
            class="block w-full text-center bg-[var(--ink)] text-[var(--paper)] text-[13px] font-semibold py-3.5 cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.98] active:bg-[var(--accent)]">Lihat PDF</a>
       </div>
+    @elseif (! $p->nama_petugas && ! auth()->user()?->hasRole('admin'))
+      <p class="text-sm border border-[#e6e0d6] p-4">Menunggu admin mengisi petugas. Setelah diisi, buka lagi halaman ini untuk membuat PDF. Simpan tautannya.</p>
+    @elseif (! $p->nama_petugas)
+      <p class="text-sm text-[#6b6459] mb-2">Isi petugas yang menyerahkan barang.</p>
     @else
       <form id="generateForm" class="space-y-4">
         @csrf
@@ -74,10 +88,20 @@
         <div id="status" class="hidden text-xs font-medium p-3 border"></div>
       </form>
     @endif
+
+    @if (! $p->internal && ! $p->pdf_path && auth()->user()?->hasRole('admin'))
+      @include('partials.flash')
+      <form method="POST" action="{{ route('peminjaman.petugas', $p) }}" class="space-y-4 mt-6">
+        @csrf
+        @if ($p->nama_petugas)<p class="text-sm">Petugas: <b>{{ $p->nama_petugas }}</b></p>@endif
+        @include('peminjaman_aset.orang', ['name' => 'petugas_ref', 'label' => $p->nama_petugas ? 'Ganti petugas' : 'Nama petugas', 'tipe' => 'petugas'])
+        <button type="submit" class="px-5 py-2.5 text-sm font-semibold bg-[var(--ink)] text-[var(--paper)] cursor-pointer touch-manipulation active:scale-[0.98]">Simpan Petugas</button>
+      </form>
+    @endif
   </div>
 </div>
 
-@unless ($p->pdf_path)
+@unless ($p->internal || $p->pdf_path || ! $p->nama_petugas)
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {

@@ -7,10 +7,10 @@
   @csrf
   <a href="{{ route('peminjaman.landing') }}" class="text-sm font-semibold text-[#6b6459] hover:text-[#1f1c19]">&larr; Kembali</a>
   <h1 class="text-2xl font-bold tracking-tight mt-8">Pengembalian Barang</h1>
-  <p class="text-sm text-[#6b6459] mt-2 mb-10">Masukkan no. surat peminjaman pada form di bawah.</p>
+  <p class="text-sm text-[#6b6459] mt-2 mb-10">Masukkan no. surat / kode peminjaman pada form di bawah.</p>
 
   <div class="mb-8">
-    <label class="{{ $lbl }} mb-1">No. Surat Peminjaman</label>
+    <label class="{{ $lbl }} mb-1">No. Surat / Kode Peminjaman</label>
     <input id="loanCode" type="text" placeholder="001/PA/MANU/IX/2026" autocomplete="off"
            class="block py-2.5 w-full text-[15px] font-semibold border-b border-zinc-200 focus:outline-none focus:border-zinc-900 uppercase font-mono bg-transparent">
     <p id="notFound" class="hidden text-xs text-rose-600 mt-2">Peminjaman tidak ditemukan.</p>

@@ -84,7 +84,7 @@ class ExcelTemplate
                 $i->kode, $i->nama_barang, $i->merk, $i->kondisi, $i->lokasi, $i->tahun_pengadaan,
                 $i->sumber_dana, $i->sub_bidang, $i->jumlah_total,
             ])->all(),
-            'labkomp_items', 'labkomp_peminjaman', 'booking' => app(CsvImporter::class)->exportRows($type),
+            'booking' => app(CsvImporter::class)->exportRows($type),
         };
     }
 }

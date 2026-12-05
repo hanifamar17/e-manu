@@ -11,7 +11,7 @@ class Peminjaman extends Model
     protected $table = 'peminjaman';
 
     protected $fillable = [
-        'record_id', 'nomor_surat', 'nama', 'jenis_kelamin', 'pekerjaan', 'alamat',
+        'record_id', 'jenis', 'peminjam_ref', 'petugas_ref', 'nomor_surat', 'nama', 'jenis_kelamin', 'pekerjaan', 'alamat',
         'telepon', 'no_identitas', 'tujuan', 'lokasi_penggunaan', 'tgl_pinjam',
         'tgl_kembali', 'kota', 'tgl_surat', 'nama_petugas', 'jaminan_identitas',
         'jenis_identitas_jaminan', 'jaminan_surat', 'pdf_path',
@@ -24,6 +24,11 @@ class Peminjaman extends Model
         'jaminan_identitas' => 'boolean',
         'jaminan_surat' => 'boolean',
     ];
+
+    public function getInternalAttribute(): bool
+    {
+        return $this->jenis === 'internal';
+    }
 
     public function getRouteKeyName(): string
     {

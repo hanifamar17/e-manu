@@ -60,6 +60,7 @@ class RepositoryController extends Controller
                     $this->link('Presensi Sekolah', 'Formulir presensi kegiatan sekolah', url: 'https://presensi-sekolah.manu.sch.id/', disabled: false),
                     $this->link('Presensi Diniyah', 'Formulir presensi kegiatan kelas diniyyah', url: 'https://script.google.com/macros/s/AKfycbydodNzn3SzN3ekC7jv17PZgoV-7GktfQn3cFyxyEXcFcz1Zv-U5ab3sGBwHxnYojOg/exec'),
                     $this->link('Jurnal Mapel', 'Formulir jurnal kegiatan belajar mengajar mata pelajaran', url: 'https://docs.google.com/forms/d/e/1FAIpQLSdGZ7jXITewg7GQM7zoSLmPEUglqbMj3TwGFGWZ46HuGSCotg/viewform'),
+                    $this->link('Formulir & Jurnal Perizinan', 'Formulir dan jurnal perizinan siswa', route: 'perizinan.index'),
                     $this->link('Supervisi', 'Coming Soon', url: '#', disabled: true),
                 ],
             ],
@@ -79,7 +80,6 @@ class RepositoryController extends Controller
                 'links' => [
                     $this->link('Presensi kegiatan Asrama', 'Formulir presensi kegiatan asrama', url: 'https://presensimanu.my.id/login'),
                     $this->link('Berita Acara Persidangan Santri', 'Formulir berita acara persidangan santri', url: 'https://docs.google.com/forms/d/e/1FAIpQLSc5OG8Kf879_mOgmQNxIRuTfH3beYR_DZ54waDaDjWudECLtQ/viewform'),
-                    $this->link('Formulir & Jurnal Perizinan', 'Formulir dan jurnal perizinan siswa', route: 'perizinan.index'),
                 ],
             ],
             [

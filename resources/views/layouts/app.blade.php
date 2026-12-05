@@ -46,6 +46,10 @@
 
 <body class="min-h-screen flex flex-col antialiased">
 
+    @php $adminShell = request()->routeIs('admin.*') && auth()->check(); @endphp
+    @if ($adminShell)
+        @include('admin.sidebar')
+    @else
     <nav class="border-b border-[var(--line)] bg-[var(--paper)]">
         <div class="max-w-5xl mx-auto px-5 md:px-6 h-16 flex items-center justify-between">
 
@@ -101,28 +105,29 @@
         </div>
     </nav>
 
-    <main class="flex-1">
+    @endif
+
+    <main @class(['flex-1', 'adm-main' => $adminShell])>
         @yield('content')
     </main>
 
+    @unless ($adminShell)
     <footer class="border-t mt-auto" style="border-color:var(--line); background:var(--ink);">
         <div
             class="max-w-5xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-white">
             <span class="text-xs opacity-70 mono">made with 🫰</span>
             <div class="flex items-center gap-4">
-                <a href="https://github.com/hanifamar17/peminjaman-barang" target="_blank"
-                    class="flex items-center gap-1.5 text-xs opacity-80 hover:opacity-100 transition-opacity">
-                    <i class="ph ph-github-logo text-sm"></i>
-                    GitHub
-                </a>
+                <span class="text-xs opacity-70 mono">e-manu</span>
                 <span class="text-xs opacity-50 mono">&copy; <span id="current-year"></span></span>
                 <span class="text-xs opacity-70 mono">v3.0.0</span>
             </div>
         </div>
     </footer>
+    @endunless
 
     <script>
-        document.getElementById("current-year").textContent = new Date().getFullYear();
+        const th = document.getElementById("current-year");
+        if (th) th.textContent = new Date().getFullYear();
 
         document.addEventListener('DOMContentLoaded', () => {
             const btn = document.getElementById('dropdownBtn');

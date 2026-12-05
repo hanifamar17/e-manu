@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 class AkunController extends Controller
 {
-    public const ROLES = ['admin' => 'Admin', 'guru' => 'Guru', 'wali_kelas' => 'Wali kelas'];
+    public const ROLES = ['admin' => 'Admin', 'guru' => 'Guru', 'wali_kelas' => 'Wali kelas', 'peminjam' => 'Peminjam internal'];
 
     public function index(): View
     {

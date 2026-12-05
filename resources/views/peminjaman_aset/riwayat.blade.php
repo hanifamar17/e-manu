@@ -49,7 +49,9 @@
               @endif
             </td>
             <td class="py-2 pr-6">
-              @if ($r->pdf_path)
+              @if ($r->internal)
+                <span class="px-2 py-0.5 bg-sky-100 text-sky-700 text-[10px] font-bold uppercase tracking-wider">Internal</span>
+              @elseif ($r->pdf_path)
                 <span class="px-2 py-0.5 bg-[#e6e0d6] text-[10px] font-bold uppercase tracking-wider">Sudah Generate</span>
               @else
                 <span class="px-2 py-0.5 bg-[#f3f0ea] text-[#a49b8c] border border-[#e6e0d6] text-[10px] font-bold uppercase tracking-wider">Belum Generate</span>
@@ -57,8 +59,9 @@
             </td>
             <td class="py-2 text-right">
               <div class="flex items-center justify-end gap-4 text-[11px] font-bold uppercase tracking-wide">
-                <a href="{{ route('peminjaman.ringkasan', $r) }}" class="text-[#a8501f] hover:underline">Ringkasan</a>
-                @if ($r->pdf_path)
+                <a href="{{ route('peminjaman.ringkasan', $r) }}" class="text-[#a8501f] hover:underline">{{ $r->internal ? 'Bukti' : 'Ringkasan' }}</a>
+                @if ($r->internal)
+                @elseif ($r->pdf_path)
                   <a href="{{ route('peminjaman.preview', $r) }}" target="_blank" class="text-[#a8501f] hover:underline">PDF</a>
                 @else
                   <span class="text-[#a49b8c] cursor-not-allowed">PDF</span>
@@ -70,7 +73,23 @@
       </tbody>
     </table>
   </div>
-   @endif
+    <div class="flex items-center justify-between gap-3 mt-6">
+      <span class="mono text-[11px] text-[var(--ink-soft)]">Hal {{ $rows->currentPage() }}/{{ $rows->lastPage() }}</span>
+      <div class="flex gap-4 text-[11px] font-bold uppercase tracking-widest">
+        @if ($rows->onFirstPage())
+          <span class="py-2 text-[var(--ink-faint)]">&larr; Prev</span>
+        @else
+          <a href="{{ $rows->previousPageUrl() }}" class="py-2 cursor-pointer touch-manipulation active:scale-95 hover:text-[var(--accent)]">&larr; Prev</a>
+        @endif
+        @if ($rows->hasMorePages())
+          <a href="{{ $rows->nextPageUrl() }}" class="py-2 cursor-pointer touch-manipulation active:scale-95 hover:text-[var(--accent)]">Next &rarr;</a>
+        @else
+          <span class="py-2 text-[var(--ink-faint)]">Next &rarr;</span>
+        @endif
+      </div>
+    </div>
+    @endif
+  </div>
 </div>
 
 <script>

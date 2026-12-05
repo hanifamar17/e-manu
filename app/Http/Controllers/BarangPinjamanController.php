@@ -17,7 +17,7 @@ class BarangPinjamanController extends Controller
         $q = is_string($q) ? trim($q) : '';
 
         return view('barang_pinjaman.index', [
-            'items' => BarangPinjaman::query()->cari($q)->orderBy('kode')->paginate(15)->withQueryString(),
+            'items' => BarangPinjaman::query()->cari($q)->orderBy('nama_barang')->orderBy('kode')->paginate(15)->withQueryString(),
             'q' => $q,
         ]);
     }

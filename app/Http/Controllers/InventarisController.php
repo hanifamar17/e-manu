@@ -22,7 +22,7 @@ class InventarisController extends Controller
             'items' => Inventaris::query()
                 ->when($bidang, fn ($x) => $x->where('sub_bidang', Inventaris::BIDANG[$bidang]))
                 ->cari($q)
-                ->orderBy('kode')
+                ->orderBy('nama_barang')->orderBy('kode')
                 ->paginate(15)->withQueryString(),
             'bidang' => $bidang,
             'q' => $q,

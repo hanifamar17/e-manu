@@ -17,8 +17,6 @@ use App\Http\Controllers\RepositoryController;
 use App\Http\Controllers\InventarisController;
 use App\Http\Controllers\BarangPinjamanController;
 use App\Http\Controllers\PeminjamanAsetController as PA;
-use App\Http\Controllers\LabkompInventarisController as LKI;
-use App\Http\Controllers\LabkompPeminjamanController as LKP;
 
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
@@ -28,7 +26,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/repository');
 Route::get('/repository', [RepositoryController::class, 'index'])->name('repository');
-Route::view('/e-labkomp', 'landing')->name('labkomp_landing');
 
 Route::view('/rdm', 'rdm')->name('rdm');
 
@@ -68,6 +65,13 @@ Route::prefix('peminjaman-aset')->name('peminjaman.')->group(function () {
     Route::get('/form', [PA::class, 'form'])->name('form');
     Route::get('/search-barang', [PA::class, 'searchBarang'])->middleware('throttle:60,1')->name('search');
     Route::post('/submit', [PA::class, 'submit'])->middleware('throttle:10,1')->name('submit');
+    // peminjaman internal: semua akun login (data orang dari master data)
+    Route::middleware('auth')->group(function () {
+        Route::get('/internal', [PA::class, 'formInternal'])->name('internal');
+        Route::post('/internal/submit', [PA::class, 'submitInternal'])->middleware('throttle:30,1')->name('internal.submit');
+        Route::get('/api/orang', [PA::class, 'searchOrang'])->middleware('throttle:60,1')->name('orang');
+    });
+
     Route::get('/ringkasan/{peminjaman}', [PA::class, 'ringkasan'])->whereUuid('peminjaman')->name('ringkasan');
     Route::post('/ringkasan/{peminjaman}/generate', [PA::class, 'generate'])->whereUuid('peminjaman')->middleware('throttle:10,1')->name('generate');
     Route::get('/ringkasan/{peminjaman}/preview', [PA::class, 'preview'])->whereUuid('peminjaman')->name('preview');
@@ -75,43 +79,10 @@ Route::prefix('peminjaman-aset')->name('peminjaman.')->group(function () {
     // login-only (petugas)
     Route::middleware(['auth', RoleMiddleware::class.':admin'])->group(function () {
         Route::get('/riwayat', [PA::class, 'riwayat'])->name('riwayat');
+        Route::post('/ringkasan/{peminjaman}/petugas', [PA::class, 'setPetugas'])->whereUuid('peminjaman')->name('petugas');
         Route::get('/return', [PA::class, 'returnPage'])->name('return');
         Route::get('/api/loan', [PA::class, 'apiLoan'])->name('api.loan');
         Route::post('/return/submit', [PA::class, 'returnSubmit'])->name('return.submit');
-    });
-});
-
-// --- Lab Komp: inventaris (landing + search publik; sisanya login) ---
-Route::prefix('labkomp/inventaris')->name('inventory_labkomp.')->group(function () {
-    Route::get('/', [LKI::class, 'landing'])->name('inventory_landing');
-    Route::get('/api/search', [LKI::class, 'search'])->middleware('throttle:60,1')->name('api_search');
-
-    Route::middleware(['auth', RoleMiddleware::class.':admin'])->group(function () {
-        Route::get('/daftar', [LKI::class, 'index'])->name('inventory_list');
-        Route::get('/tambah', [LKI::class, 'create'])->name('inventory_add');
-        Route::post('/tambah', [LKI::class, 'store'])->name('inventory_store');
-        Route::get('/{item}/edit', [LKI::class, 'edit'])->whereNumber('item')->name('inventory_edit');
-        Route::put('/{item}', [LKI::class, 'update'])->whereNumber('item')->name('inventory_update');
-        Route::get('/{item}/hapus', [LKI::class, 'konfirmasiHapus'])->whereNumber('item')->name('inventory_delete');
-        Route::delete('/{item}', [LKI::class, 'destroy'])->whereNumber('item')->name('inventory_destroy');
-    });
-});
-
-// --- Lab Komp: peminjaman barang ---
-Route::prefix('labkomp/peminjaman')->name('peminjaman_invlabkomp.')->group(function () {
-    // publik (peminjam)
-    Route::get('/', [LKP::class, 'landing'])->name('peminjaman_landing');
-    Route::get('/pinjam', [LKP::class, 'borrow'])->name('borrow');
-    Route::post('/pinjam', [LKP::class, 'submit'])->middleware('throttle:10,1')->name('borrow_submit');
-    Route::get('/bukti/{uuid}', [LKP::class, 'receipt'])->whereUuid('uuid')->name('receipt');
-
-    // login-only (petugas)
-    Route::middleware(['auth', RoleMiddleware::class.':admin'])->group(function () {
-        Route::get('/riwayat', [LKP::class, 'history'])->name('history');
-        Route::get('/detail/{kode}', [LKP::class, 'detail'])->name('loan_detail');
-        Route::get('/kembali', [LKP::class, 'returnPage'])->name('return_page');
-        Route::get('/api/loan', [LKP::class, 'apiLoan'])->name('api_loan');
-        Route::post('/kembali', [LKP::class, 'returnSubmit'])->name('return_submit');
     });
 });
 

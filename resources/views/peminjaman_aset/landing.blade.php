@@ -30,9 +30,10 @@
   <nav class="border-t border-[#e6e0d6]">
     @php
       $menu = [
-        ['01', 'Peminjaman Aset', 'Ajukan permohonan aset baru', route('peminjaman.form')],
-        ['02', 'Pengembalian Aset', 'Kembalikan aset yang dipinjam', route('peminjaman.return')],
-        ['03', 'Daftar Peminjaman', 'Pantau status barang dipinjam', route('peminjaman.riwayat')],
+        ['01', 'Peminjaman Aset Eksternal', 'Untuk pihak luar, dengan surat', route('peminjaman.form')],
+        ['02', 'Peminjaman Aset Internal', 'Warga madrasah, perlu login', route('peminjaman.internal')],
+        ['03', 'Pengembalian Aset', 'Kembalikan aset yang dipinjam', route('peminjaman.return')],
+        ['04', 'Daftar Peminjaman', 'Pantau status barang dipinjam', route('peminjaman.riwayat')],
       ];
     @endphp
     @foreach ($menu as [$no, $judul, $sub, $url])

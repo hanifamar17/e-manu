@@ -1,8 +1,9 @@
 @extends('layouts.app')
-@section('title', 'Form Peminjaman Aset')
+@section('title', 'Form Peminjaman Aset '.ucfirst($jenis))
 
 @section('content')
 @php
+  $internal = $jenis === 'internal';
   $lbl = 'eyebrow mono text-[11px] font-bold uppercase tracking-widest text-[var(--ink-soft)] mb-1 block';
   $inp = 'block w-full py-2.5 px-0 text-base sm:text-sm bg-transparent border-0 border-b border-[var(--line)] focus:outline-none focus:ring-0 focus:border-[var(--accent)] rounded-none text-[var(--ink)]';
   $h2  = 'text-[13px] font-bold uppercase tracking-wide border-b border-[var(--line)] pb-2 mb-6';
@@ -11,7 +12,7 @@
   <a href="{{ route('peminjaman.landing') }}" class="back-link inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink-soft)] hover:text-[var(--ink)] cursor-pointer touch-manipulation">
     <i class="ph ph-arrow-left"></i> Kembali
   </a>
-  <h1 class="page-title text-2xl font-bold mt-8 mb-2">Formulir Peminjaman Aset</h1>
+  <h1 class="page-title text-2xl font-bold mt-8 mb-2">Formulir Peminjaman Aset {{ ucfirst($jenis) }}</h1>
   <p class="text-sm text-[var(--ink-soft)] mt-0 mb-10 max-w-[52ch]">Pilih barang, lengkapi data peminjam, lalu kirim. Ringkasan bisa dicek setelah dikirim.</p>
 
   @include('partials.flash')
@@ -35,6 +36,12 @@
 
     <section>
       <h2 class="{{ $h2 }}">02 · Data Peminjam</h2>
+      @if ($internal)
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+        @include('peminjaman_aset.orang', ['name' => 'peminjam_ref', 'label' => 'Nama Peminjam *', 'tipe' => 'peminjam'])
+        <div><label class="{{ $lbl }}">No. Telepon / WA *</label><input name="telepon" type="tel" inputmode="tel" class="{{ $inp }}" placeholder="08xx-xxxx-xxxx" required></div>
+      </div>
+      @else
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
         <div><label class="{{ $lbl }}">Nama Lengkap *</label><input name="nama" class="{{ $inp }}" placeholder="Sesuai identitas" required></div>
         <div><label class="{{ $lbl }}">Jenis Kelamin</label>
@@ -44,6 +51,7 @@
         <div class="sm:col-span-2"><label class="{{ $lbl }}">Alamat *</label><input name="alamat" class="{{ $inp }}" placeholder="Alamat domisili" required></div>
         <div class="sm:col-span-2"><label class="{{ $lbl }}">No. Identitas (KTP/SIM) *</label><input name="no_identitas" inputmode="numeric" class="{{ $inp }}" placeholder="Nomor sesuai identitas" required></div>
       </div>
+      @endif
     </section>
 
     <section>
@@ -53,12 +61,15 @@
         <div><label class="{{ $lbl }}">Lokasi Penggunaan *</label><input name="lokasi_penggunaan" class="{{ $inp }}" placeholder="Contoh: Lab Komputer" required></div>
         <div><label class="{{ $lbl }}">Tanggal Pinjam *</label><input type="date" name="tgl_pinjam" class="{{ $inp }} cursor-pointer" required></div>
         <div><label class="{{ $lbl }}">Tanggal Kembali *</label><input type="date" name="tgl_kembali" class="{{ $inp }} cursor-pointer" required></div>
-        <div><label class="{{ $lbl }}">Kota *</label><input name="kota" value="Yogyakarta" class="{{ $inp }}" required></div>
-        <div><label class="{{ $lbl }}">Tanggal Surat *</label><input type="date" name="tgl_surat" value="{{ now()->toDateString() }}" class="{{ $inp }} cursor-pointer" required></div>
-        <div class="sm:col-span-2"><label class="{{ $lbl }}">Nama Petugas *</label><input name="nama_petugas" class="{{ $inp }}" placeholder="Petugas yang menyerahkan barang" required></div>
+        @unless ($internal)<div><label class="{{ $lbl }}">Kota *</label><input name="kota" value="Yogyakarta" class="{{ $inp }}" required></div>@endunless
+        @unless ($internal)<div><label class="{{ $lbl }}">Tanggal Surat *</label><input type="date" name="tgl_surat" value="{{ now()->toDateString() }}" class="{{ $inp }} cursor-pointer" required></div>@endunless
+        @if ($internal)
+        <div class="sm:col-span-2">@include('peminjaman_aset.orang', ['name' => 'petugas_ref', 'label' => 'Nama Petugas *', 'tipe' => 'petugas'])</div>
+        @endif
       </div>
     </section>
 
+    @unless ($internal)
     <section>
       <h2 class="{{ $h2 }}">04 · Jaminan</h2>
       <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
@@ -67,6 +78,7 @@
         <label class="flex items-center gap-2 text-sm py-2 cursor-pointer touch-manipulation"><input type="checkbox" name="jaminan_surat" id="jaminanSurat" class="w-4 h-4 cursor-pointer accent-[var(--ink)]"> Surat Resmi</label>
       </div>
     </section>
+    @endunless
 
     <div>
       <button type="submit" id="btnSubmit"
@@ -80,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const form = $('borrowForm'), box = $('searchResult'), input = $('searchItem'), btn = $('btnSubmit');
-  const BTN_LABEL = btn.textContent;
+  const BTN_LABEL = btn.textContent, INTERNAL = @json($internal);
   let selected = [], timer, busy = false;
 
   const notify = (msg, ok = false) => emanuNotify(msg, ok);
@@ -155,14 +167,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (busy) return;
     if (!form.reportValidity()) return;
     if (!selected.length) return notify('Pilih minimal 1 barang inventaris.');
-    if (!$('jaminanIdentitas').checked && !$('jaminanSurat').checked) return notify('Pilih minimal 1 jaminan.');
+    if (!INTERNAL && !$('jaminanIdentitas').checked && !$('jaminanSurat').checked) return notify('Pilih minimal 1 jaminan.');
+
+    if (INTERNAL && [...form.querySelectorAll('[data-ref]')].some(i => !i.value)) return notify('Pilih nama peminjam dan petugas dari daftar.');
 
     const fd = new FormData(form);
     selected.forEach(s => { fd.append('barang_id[]', s.id); fd.append('barang_jumlah[]', s.jumlah); });
 
     lock();
     try {
-      const res = await fetch(@json(route('peminjaman.submit')), { method: 'POST', headers: { Accept: 'application/json' }, body: fd });
+      const res = await fetch(@json(route($internal ? 'peminjaman.internal.submit' : 'peminjaman.submit')), { method: 'POST', headers: { Accept: 'application/json' }, body: fd });
       const out = await res.json();
       if (res.ok && out.success) {
         notify(out.message, true);

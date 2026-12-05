@@ -119,14 +119,16 @@ class BookingRuanganController extends Controller
     {
         $b = BookingRuangan::where('uuid', $uuid)->firstOrFail();
 
-        $pesan = "Assalamualaikum. Mohon ACC penggunaan Lab Komputer:\n"
-            ."No. pengajuan: {$b->kode}\n"
-            ."Kegiatan: {$b->nama_kegiatan}\n"
-            ."Pemesan: {$b->nama_pemesan} (".($b->eksternal ? 'eksternal' : 'internal').")\n"
-            .'Tanggal: '.$b->tanggal->translatedFormat('l, j F Y')."\n"
-            ."Jam: {$b->jam}\n"
-            .($b->catatan_tambahan ? "Catatan: {$b->catatan_tambahan}\n" : '')
-            ."\nPengajuan sudah tercatat di e-manu (Admin > Pengajuan Booking). Mohon dicek. Terima kasih.";
+        $pesan = "Mohon ACC penggunaan Lab Komputer:\n"
+                ."No. pengajuan: {$b->kode}\n"
+                ."Kegiatan: {$b->nama_kegiatan}\n"
+                ."Pemesan: {$b->nama_pemesan} (".($b->eksternal ? 'eksternal' : 'internal').")\n"
+                .'Tanggal: '.$b->tanggal->translatedFormat('l, j F Y')."\n"
+                ."Jam: {$b->jam}\n"
+                .($b->catatan_tambahan ? "Catatan: {$b->catatan_tambahan}\n" : '')
+                ."\nBuka untuk ACC (perlu login):\n"
+                .route('admin.booking.index')
+                ."\n\nTerima kasih.";
 
         return response()->view('booking_ruangan.ringkasan', [
             'b' => $b,

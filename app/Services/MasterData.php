@@ -26,6 +26,30 @@ class MasterData
         ], $this->semua('siswa', ['status' => 'aktif']))));
     }
 
+    /** Guru + tendik aktif: [id, nama, peran]. Orang rangkap digabung. */
+    public function pegawai(): Collection
+    {
+        return collect($this->ingat('pegawai', function () {
+            $out = [];
+            foreach (['guru' => 'Guru', 'tendik' => 'Tenaga Kependidikan'] as $tipe => $label) {
+                foreach ($this->semua($tipe, ['status' => 'aktif']) as $o) {
+                    $out[$o['id']] ??= ['id' => $o['id'], 'nama' => $o['nama'], 'peran' => $label];
+                }
+            }
+
+            return array_values($out);
+        }));
+    }
+
+    /** Calon peminjam internal: pegawai + siswa, id berawalan tipe. */
+    public function peminjam(): Collection
+    {
+        $pegawai = $this->pegawai()->map(fn ($p) => ['ref' => 'p:' . $p['id'], 'nama' => $p['nama'], 'peran' => $p['peran']]);
+        $siswa = $this->siswa()->map(fn ($s) => ['ref' => 's:' . $s['id'], 'nama' => $s['nama'], 'peran' => trim('Siswa ' . $s['kelas'])]);
+
+        return $pegawai->concat($siswa)->values();
+    }
+
     /** Kelas umum periode aktif: id => [id, nama, wali_id, wali] */
     public function kelas(): Collection
     {
@@ -54,7 +78,7 @@ class MasterData
 
     public function segarkan(): void
     {
-        foreach (['siswa', 'kelas', 'hp_guru'] as $k) {
+        foreach (['siswa', 'kelas', 'hp_guru', 'pegawai'] as $k) {
             Cache::forget("master.{$k}.segar");
         }
     }
