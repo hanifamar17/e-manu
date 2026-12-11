@@ -70,7 +70,7 @@
            onclick="if (this.dataset.busy) return false; this.dataset.busy = 1; setTimeout(() => delete this.dataset.busy, 1500);"
            class="block w-full text-center bg-[var(--ink)] text-[var(--paper)] text-[13px] font-semibold py-3.5 cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.98] active:bg-[var(--accent)]">Lihat PDF</a>
       </div>
-    @elseif (! $p->nama_petugas && ! auth()->user()?->hasRole('admin'))
+    @elseif (! $p->nama_petugas && ! auth()->user()?->can('aset.petugas'))
       <p class="text-sm border border-[#e6e0d6] p-4">Menunggu admin mengisi petugas. Setelah diisi, buka lagi halaman ini untuk membuat PDF. Simpan tautannya.</p>
     @elseif (! $p->nama_petugas)
       <p class="text-sm text-[#6b6459] mb-2">Isi petugas yang menyerahkan barang.</p>
@@ -89,7 +89,7 @@
       </form>
     @endif
 
-    @if (! $p->internal && ! $p->pdf_path && auth()->user()?->hasRole('admin'))
+    @if (! $p->internal && ! $p->pdf_path && auth()->user()?->can('aset.petugas'))
       @include('partials.flash')
       <form method="POST" action="{{ route('peminjaman.petugas', $p) }}" class="space-y-4 mt-6">
         @csrf

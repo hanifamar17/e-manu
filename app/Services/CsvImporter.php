@@ -2,14 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\GuruPiket;
 use App\Models\JadwalPelajaran;
-use App\Models\Kelas;
 use App\Models\KalenderAkademik;
 use Illuminate\Support\Facades\DB;
 use App\Models\Inventaris;
 use App\Models\BarangPinjaman;
-use App\Models\Siswa;
 use Illuminate\Support\Str;
 use App\Models\BookingRuangan;
 
@@ -22,10 +19,7 @@ class CsvImporter
 {
     public const TYPES = [
         'kalender' => 'Kalender akademik',
-        'kelas' => 'Kelas & wali kelas',
-        'siswa' => 'Data siswa',
         'jadwal' => 'Jadwal pelajaran',
-        'guru_piket' => 'Guru piket',
         'inventaris' => 'Database sarpras (inventaris)',
         'barang_pinjaman' => 'Barang pinjaman (Peminjaman Aset)',
         'booking' => 'Riwayat booking ruangan',
@@ -33,10 +27,7 @@ class CsvImporter
 
     public const COLUMNS = [
         'kalender' => ['tanggal_mulai', 'tanggal_selesai', 'keterangan', 'kategori'],
-        'kelas' => ['nama_kelas', 'wali_kelas', 'no_hp'],
-        'siswa' => ['nisn', 'nama_siswa', 'jenis_kelamin', 'kelas_umum', 'kelas_diniyyah', 'tahun_masuk'],
         'jadwal' => ['id', 'hari', 'nama_kelas', 'sesi', 'waktu', 'nama_mapel', 'nama_guru'],
-        'guru_piket' => ['hari', 'nama'],
         'inventaris' => ['id', 'nama_barang', 'merk', 'kondisi', 'lokasi', 'tahun_pengadaan', 'sumber_dana', 'sub_bidang', 'jumlah_total', 'jumlah_dipinjam'],
         'barang_pinjaman' => ['id', 'nama_barang', 'merk', 'kondisi', 'lokasi', 'tahun_pengadaan', 'sumber_dana', 'sub_bidang', 'jumlah_total'],
         'booking' => ['nama_pemesan', 'email', 'eksternal', 'nama_kegiatan', 'tanggal', 'waktu_mulai', 'waktu_selesai', 'catatan_tambahan', 'status', 'alasan_penolakan'],
@@ -44,10 +35,7 @@ class CsvImporter
 
     public const REQUIRED = [
         'kalender' => ['tanggal_mulai', 'keterangan', 'kategori'],
-        'kelas' => ['nama_kelas'],
-        'siswa' => ['nisn', 'nama_siswa', 'jenis_kelamin', 'kelas_umum'],
         'jadwal' => ['hari', 'nama_kelas', 'waktu', 'nama_mapel'],
-        'guru_piket' => ['hari', 'nama'],
         'inventaris' => ['nama_barang', 'sub_bidang', 'jumlah_total'],
         'barang_pinjaman' => ['nama_barang', 'sub_bidang', 'jumlah_total'],
         'booking' => ['nama_pemesan', 'nama_kegiatan', 'tanggal', 'waktu_mulai', 'waktu_selesai', 'status'],
@@ -56,10 +44,7 @@ class CsvImporter
     /** Template = header saja (tanpa baris contoh). Contoh format ada di sheet "petunjuk" (NOTES). */
     public const SAMPLES = [
         'kalender' => [],
-        'kelas' => [],
-        'siswa' => [],
         'jadwal' => [],
-        'guru_piket' => [],
         'inventaris' => [],
         'barang_pinjaman' => [],
         'booking' => [],
@@ -67,18 +52,7 @@ class CsvImporter
 
     public const NOTES = [
         'kalender' => ['kategori: libur / agenda / akademik', 'tanggal_selesai kosong = 1 hari', 'tanggal: tulis DD-MM-YYYY, mis. 17-08-2026'],
-        'kelas' => [
-            'nama_kelas harus unik',
-            'no_hp wali kelas: boleh kosong; tulis 08xx / +628xx / 628xx, disimpan sebagai 628xx',
-        ],
-        'siswa' => [
-            'Impor KELAS dulu: kelas_umum harus cocok dengan nama_kelas (10 = X, 11 = XI, 12 = XII; spasi & huruf besar/kecil diabaikan, mis. "11 SOS1" = "XI SOS 1")',
-            'nisn: angka, unik. jenis_kelamin: L / P',
-            'kelas_diniyyah: teks/angka bebas (boleh kosong). tahun_masuk: 2000-2100 (boleh kosong)',
-            'mode Ganti = hapus semua siswa lalu isi ulang; mode Tambah = update per nisn',
-        ],
         'jadwal' => ['hari: SENIN / SELASA / RABU / KAMIS / JUMAT / SABTU', 'id = urutan sesi (angka)', 'waktu: teks, mis. 07.00-07.45'],
-        'guru_piket' => ['hari: SENIN / SELASA / RABU / KAMIS / JUMAT / SABTU'],
         'inventaris' => [
             'id = kode barang (INV-0001). Barang BARU: kosongkan id, sistem isi otomatis (kode terakhir + 1)',
             'Barang lama (hasil unduhan Data saat ini): jangan ubah id, dipakai riwayat peminjaman',
@@ -144,10 +118,7 @@ class CsvImporter
 
         [$valid, $errors] = match ($type) {
             'kalender' => $this->parseKalender($rows, $dateFormat),
-            'kelas' => $this->parseKelas($rows),
-            'siswa' => $this->parseSiswa($rows),
             'jadwal' => $this->parseJadwal($rows),
-            'guru_piket' => $this->parsePiket($rows),
             'inventaris' => $this->parseInventaris($rows),
             'barang_pinjaman' => $this->parseInventaris($rows),
             'booking' => $this->parseBooking($rows, $dateFormat),
@@ -168,10 +139,7 @@ class CsvImporter
         DB::transaction(function () use ($type, &$valid, $replace, &$generated) {
             $model = match ($type) {
                 'kalender' => KalenderAkademik::class,
-                'kelas' => Kelas::class,
-                'siswa' => Siswa::class,
                 'jadwal' => JadwalPelajaran::class,
-                'guru_piket' => GuruPiket::class,
                 'inventaris' => Inventaris::class,
                 'barang_pinjaman' => BarangPinjaman::class,
                 'booking' => BookingRuangan::class,
@@ -182,18 +150,6 @@ class CsvImporter
             $valid = $this->assignKodes($type, $valid, $generated);
             $now = now();
             foreach (array_chunk($valid, 200) as $chunk) {
-                if ($type === 'kelas' && ! $replace) {
-                    foreach ($chunk as $r) {
-                        Kelas::updateOrCreate(['nama_kelas' => $r['nama_kelas']], ['wali_kelas' => $r['wali_kelas'], 'no_hp' => $r['no_hp']]);
-                    }
-                    continue;
-                }
-                if ($type === 'siswa' && ! $replace) {
-                    foreach ($chunk as $r) {
-                        Siswa::updateOrCreate(['nisn' => $r['nisn']], array_diff_key($r, ['nisn' => 1]));
-                    }
-                    continue;
-                }
                 if ($type === 'inventaris' && ! $replace) {
                     foreach ($chunk as $r) {
                         Inventaris::updateOrCreate(['kode' => $r['kode']], array_diff_key($r, ['kode' => 1]));
@@ -378,71 +334,6 @@ class CsvImporter
                 $err[] = "Baris {$n}: kategori '{$kat}' harus salah satu: ".implode('/', KalenderAkademik::KATEGORI).'.';
             } else {
                 $ok[] = ['tanggal_mulai' => $mulai, 'tanggal_selesai' => $selesai, 'keterangan' => $ket, 'kategori' => $kat];
-            }
-        }
-
-        return [$ok, $err];
-    }
-
-    private function parseKelas(array $rows): array
-    {
-        $ok = $err = [];
-        $seen = [];
-        foreach ($rows as $n => $r) {
-            $nama = $r['nama_kelas'] ?? '';
-            if ($nama === '') {
-                $err[] = "Baris {$n}: nama_kelas kosong.";
-            } elseif (isset($seen[$nama])) {
-                $err[] = "Baris {$n}: nama_kelas '{$nama}' duplikat.";
-            } elseif (($r['no_hp'] ?? '') !== '' && KelasMatcher::hp($r['no_hp']) === null) {
-                $err[] = "Baris {$n}: no_hp '{$r['no_hp']}' tidak valid (10-15 digit, mis. 081234567890).";
-            } else {
-                $seen[$nama] = true;
-                $ok[] = ['nama_kelas' => $nama, 'wali_kelas' => ($r['wali_kelas'] ?? '') ?: null, 'no_hp' => KelasMatcher::hp($r['no_hp'] ?? '')];
-            }
-        }
-
-        return [$ok, $err];
-    }
-
-    private function parseSiswa(array $rows): array
-    {
-        $kelasKey = [];
-        foreach (Kelas::pluck('nama_kelas') as $k) {
-            $kelasKey[KelasMatcher::key($k)] = $k;
-        }
-
-        $ok = $err = $seen = [];
-        foreach ($rows as $n => $r) {
-            $nisn = $r['nisn'] ?? '';
-            $nama = $r['nama_siswa'] ?? '';
-            $jk = strtoupper($r['jenis_kelamin'] ?? '');
-            $ku = $r['kelas_umum'] ?? '';
-            $kd = $r['kelas_diniyyah'] ?? '';
-            $th = $r['tahun_masuk'] ?? '';
-
-            if (! ctype_digit($nisn) || strlen($nisn) > 15) {
-                $err[] = "Baris {$n}: nisn harus angka (maks 15 digit).";
-            } elseif (isset($seen[$nisn])) {
-                $err[] = "Baris {$n}: nisn '{$nisn}' duplikat.";
-            } elseif ($nama === '') {
-                $err[] = "Baris {$n}: nama_siswa kosong.";
-            } elseif (! in_array($jk, ['L', 'P'], true)) {
-                $err[] = "Baris {$n}: jenis_kelamin '".($r['jenis_kelamin'] ?? '')."' harus L / P.";
-            } elseif ($ku === '' || ! isset($kelasKey[KelasMatcher::key($ku)])) {
-                $err[] = "Baris {$n}: kelas_umum '{$ku}' tidak cocok dengan data kelas. Impor kelas dulu / samakan nama.";
-            } elseif ($th !== '' && (! ctype_digit($th) || $th < 2000 || $th > 2100)) {
-                $err[] = "Baris {$n}: tahun_masuk '{$th}' tidak valid (2000-2100).";
-            } else {
-                $seen[$nisn] = true;
-                $ok[] = [
-                    'nisn' => $nisn,
-                    'nama_siswa' => $nama,
-                    'jenis_kelamin' => $jk,
-                    'kelas_umum' => $ku,
-                    'kelas_diniyyah' => $kd === '' ? null : $kd,
-                    'tahun_masuk' => $th === '' ? null : (int) $th,
-                ];
             }
         }
 
@@ -715,18 +606,4 @@ class CsvImporter
         return $n ? ["Mode Ganti ditolak: {$n} pengajuan booking masih menunggu persetujuan. Proses dulu atau pakai mode Tambah."] : [];
     }
 
-    private function parsePiket(array $rows): array
-    {
-        $ok = $err = [];
-        foreach ($rows as $n => $r) {
-            $hari = strtoupper($r['hari'] ?? '');
-            if (! in_array($hari, JadwalPelajaran::HARI, true) || ($r['nama'] ?? '') === '') {
-                $err[] = "Baris {$n}: hari/nama tidak valid.";
-                continue;
-            }
-            $ok[] = ['hari' => $hari, 'nama' => $r['nama']];
-        }
-
-        return [$ok, $err];
-    }
 }

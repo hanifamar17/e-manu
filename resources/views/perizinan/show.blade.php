@@ -11,8 +11,8 @@
     $inp = 'block w-full py-2.5 px-0 text-base sm:text-sm bg-transparent border-0 border-b border-[var(--line)] focus:outline-none focus:ring-0 focus:border-[var(--accent)] rounded-none text-[var(--ink)]';
     $lbl = 'eyebrow mono text-[11px] font-bold uppercase tracking-widest text-[var(--ink-soft)] mb-1 block';
     $err = 'text-xs text-red-600 mt-1 m-0';
-    $role = auth()->user()->role;
-    $bisaAcc = $item->status === \App\Models\Perizinan::MENUNGGU && in_array($role, ['wali_kelas', 'admin'], true);
+    $role = auth()->user();
+    $bisaAcc = $item->status === \App\Models\Perizinan::MENUNGGU && $role->can('perizinan.acc');
     $bisaBatal = $item->bisaDibatalkanOleh($role);
     $row = fn ($k, $v, $wide = false) => '<div class="py-2.5 border-b border-[var(--line)]'.($wide ? ' sm:col-span-2 lg:col-span-3' : '').'"><p class="'.$lbl.' m-0">'.e($k).'</p><p class="text-sm m-0 mt-0.5">'.e($v ?: '—').'</p></div>';
 @endphp
@@ -27,7 +27,7 @@
 
   @include('partials.flash')
 
-  @if ($item->status === \App\Models\Perizinan::MENUNGGU && in_array($role, ['guru', 'admin'], true))
+  @if ($item->status === \App\Models\Perizinan::MENUNGGU && $role->can('perizinan.buat'))
     <div class="border-2 border-[var(--ink)] p-5 mb-8">
       <p class="{{ $lbl }}">Langkah berikutnya</p>
       <p class="text-base font-bold m-0 mt-1">Kirim tautan ACC ke wali kelas</p>

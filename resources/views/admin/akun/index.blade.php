@@ -8,34 +8,66 @@
   </a>
   <div class="flex flex-wrap items-center justify-between gap-3 mt-8 mb-6">
     <h1 class="page-title text-2xl font-bold m-0">Akun Pengguna</h1>
+    @can('akun.tambah')
     <a data-lock href="{{ route('admin.akun.create') }}"
        class="px-4 py-2.5 text-sm font-semibold bg-[var(--ink)] text-[var(--paper)] cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.97] no-underline">
       + Tambah Akun
     </a>
+    @endcan
   </div>
 
   @include('partials.flash')
 
-  <div class="space-y-2">
-    @foreach ($items as $u)
-      <div class="card-outline p-4 border border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-          <p class="font-bold text-[15px] m-0">{{ $u->nama }}</p>
-          <p class="mono text-[11px] text-[var(--ink-soft)] m-0 mt-1">
-            {{ $u->username }} &middot; {{ $roles[$u->role] ?? $u->role }}@if ($kelasBy->has($u->id)) @endif
-          </p>
-        </div>
-        <div class="flex gap-2">
-          <a data-lock href="{{ route('admin.akun.edit', $u) }}"
-             class="px-4 py-2.5 text-sm font-semibold bg-white border border-[var(--line)] cursor-pointer touch-manipulation select-none transition hover:bg-[var(--ink)] hover:text-[var(--paper)] hover:border-[var(--ink)] active:scale-[0.97] no-underline text-inherit">Ubah</a>
-          @unless ($u->is(auth()->user()))
-            <a data-lock href="{{ route('admin.akun.hapus', $u) }}"
-               class="px-4 py-2.5 text-sm font-semibold bg-white border border-[var(--line)] text-red-600 cursor-pointer touch-manipulation select-none transition hover:bg-red-600 hover:text-white hover:border-red-600 active:scale-[0.97] no-underline">Hapus</a>
-          @endunless
-        </div>
-      </div>
-    @endforeach
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm whitespace-nowrap">
+      <thead>
+        <tr>
+          <th class="text-left py-2 eyebrow pr-6">Akun</th>
+          <th class="text-left py-2 eyebrow pr-6 hidden sm:table-cell">Peran</th>
+          <th class="text-left py-2 eyebrow pr-6">Hak akses</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @forelse ($items as $u)
+          <tr style="border-top:1px solid var(--line)">
+            <td class="py-3 pr-6">
+              <div class="font-semibold">{{ $u->nama }}</div>
+              <div class="mono text-[11px] text-[var(--ink-soft)]">{{ $u->username }}</div>
+              <div class="text-[12px] text-[var(--ink-soft)] sm:hidden">{{ $roles[$u->role] ?? $u->role }}</div>
+            </td>
+            <td class="py-3 pr-6 hidden sm:table-cell">{{ $roles[$u->role] ?? $u->role }}</td>
+            <td class="py-3 pr-6">
+              @if ($u->role === 'admin')
+                <div class="font-semibold">Penuh</div>
+              @elseif ($u->izin === null)
+                <div class="font-semibold">Default</div>
+                <div class="mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-soft)]">{{ count(\App\Models\Role::petaIzin()[$u->role] ?? []) }} izin</div>
+              @else
+                <div class="font-semibold">Khusus</div>
+                <div class="mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">{{ count($u->izin) }} izin</div>
+              @endif
+            </td>
+            <td class="py-3 text-right">
+              @if ($u->role !== 'admin' || auth()->user()->hasRole('admin'))
+                @can('akun.ubah')
+                  <a data-lock class="inline-block py-2 px-1 underline text-xs mr-2 cursor-pointer touch-manipulation select-none transition hover:opacity-70 active:scale-95" href="{{ route('admin.akun.edit', $u) }}">Ubah</a>
+                @endcan
+                @unless ($u->is(auth()->user()))
+                  @can('akun.hapus')
+                    <a data-lock class="inline-block py-2 px-1 text-xs text-red-600 cursor-pointer touch-manipulation select-none transition hover:underline active:scale-95" href="{{ route('admin.akun.hapus', $u) }}">Hapus</a>
+                  @endcan
+                @endunless
+              @endif
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="4" class="py-10 text-center text-[var(--ink-faint)]">Belum ada akun.</td></tr>
+        @endforelse
+      </tbody>
+    </table>
   </div>
+
 </div>
 @include('partials.lock')
 @endsection

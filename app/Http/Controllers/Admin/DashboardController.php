@@ -7,12 +7,19 @@ use App\Models\BookingRuangan;
 use App\Models\JadwalPelajaran;
 use App\Models\KalenderAkademik;
 use App\Models\Pengumuman;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
+        if (! $request->user()->bisa('admin.akses')) {
+            $ke = $request->user()->rutaAdmin();
+            abort_unless($ke, 403);
+            return redirect()->route($ke);
+        }
+
         return view('admin.dashboard', [
             'stat' => [
                 'Booking menunggu' => BookingRuangan::where('status', BookingRuangan::PENDING)->count(),

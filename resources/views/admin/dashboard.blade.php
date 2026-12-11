@@ -16,6 +16,7 @@
     @endforeach
   </div>
 
+  @can('booking.lihat')
   <div class="flex items-baseline justify-between mb-3">
     <p class="eyebrow mono text-[11px] font-bold uppercase tracking-widest text-[var(--ink-soft)] m-0">Pengajuan menunggu</p>
     <a data-lock href="{{ route('admin.booking.index') }}"
@@ -33,6 +34,7 @@
       <div class="card-outline py-8 text-center mono text-[11px] font-bold uppercase tracking-widest text-[var(--ink-faint)]">— KOSONG —</div>
     @endforelse
   </div>
+  @endcan
 </div>
 
 @include('partials.lock')

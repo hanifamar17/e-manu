@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class ImporCsv extends Command
 {
-    protected $signature = 'emanu:impor {type : kalender|kelas|jadwal|guru_piket} {file : path CSV}
+    protected $signature = 'emanu:impor {type : kalender|jadwal} {file : path CSV}
                             {--append : tambah, jangan hapus data lama}
                             {--format=Y-m-d : format tanggal kalender (Y-m-d|d/m/Y|m/d/Y)}';
 

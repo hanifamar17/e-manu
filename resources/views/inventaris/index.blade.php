@@ -13,10 +13,12 @@
       <p class="text-sm text-[var(--ink-soft)] mt-1 mb-0">Master data barang dan ketersediaan stok.</p>
     </div>
     <div class="flex items-center gap-3 text-sm">
-      @if (auth()->user()->hasRole('admin'))
+      @can('impor.gunakan')
         <a data-lock class="inline-block px-4 py-2.5 text-sm font-semibold border border-[var(--line)] text-[var(--ink)] cursor-pointer touch-manipulation select-none transition hover:bg-[var(--ink)] hover:text-[var(--paper)] hover:border-[var(--ink)] active:scale-[0.97] active:bg-[var(--ink)] active:text-[var(--paper)]" href="{{ route('admin.impor.form') }}">Impor</a>
-      @endif
+      @endcan
+@can('inventaris.tambah')
       <a data-lock class="inline-block px-4 py-2.5 bg-[var(--ink)] text-[var(--paper)] font-semibold cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.97] active:bg-[var(--accent)]" href="{{ route('inventaris.create') }}">+ Tambah</a>
+@endcan
     </div>
   </div>
 
@@ -61,8 +63,12 @@
               <div class="mono text-[10px] font-bold uppercase tracking-wider {{ $r->status === 'Habis' ? 'text-red-600' : 'text-[var(--accent)]' }}">{{ $r->status }}</div>
             </td>
             <td class="py-3 text-right">
+@can('inventaris.ubah')
               <a data-lock class="inline-block py-2 px-1 underline text-xs mr-2 cursor-pointer touch-manipulation select-none transition hover:opacity-70 active:scale-95" href="{{ route('inventaris.edit', $r) }}">Edit</a>
+@endcan
+@can('inventaris.hapus')
               <a data-lock class="inline-block py-2 px-1 text-xs text-red-600 cursor-pointer touch-manipulation select-none transition hover:underline active:scale-95" href="{{ route('inventaris.hapus', $r) }}">Hapus</a>
+@endcan
             </td>
           </tr>
         @endforeach

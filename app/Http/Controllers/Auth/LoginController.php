@@ -62,7 +62,7 @@ class LoginController extends Controller
     $request->session()->regenerate();
 
     // admin -> dashboard, lainnya -> repositori
-    $tujuan = $request->user()->hasRole('admin') ? route('admin.home') : route('repository');
+    $tujuan = $request->user()->rutaAdmin() ? route($request->user()->rutaAdmin()) : route('repository');
 
     // intended() = URL tujuan disimpan server-side -> tidak ada open redirect
     return redirect()->intended($tujuan);

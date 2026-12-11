@@ -19,7 +19,7 @@
 </style>
 
 @php
-    $wali = auth()->user()->hasRole('wali_kelas', 'admin');
+    $wali = auth()->user()->can('perizinan.acc');
     $menu = [
         ['route' => 'perizinan.form', 'judul' => 'Buat Izin', 'desc' => 'Formulir izin siswa baru'],
         ['route' => 'perizinan.riwayat', 'judul' => 'Riwayat', 'desc' => 'Cari & lihat semua izin'],

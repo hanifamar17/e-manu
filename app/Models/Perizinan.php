@@ -122,11 +122,14 @@ class Perizinan extends Model
             ->pluck('nama_siswa', 'nisn');
     }
 
-    public function bisaDibatalkanOleh(?string $role): bool
+    public function bisaDibatalkanOleh(?\App\Models\User $user): bool
     {
-        if ($this->status === self::MENUNGGU) {
-            return true; // siapa saja yang login
+        if (! $user) {
+            return false;
         }
-        return in_array($this->status, [self::AKTIF, self::DISETUJUI], true) && $role === 'admin';
+        if ($this->status === self::MENUNGGU) {
+            return $user->bisa('perizinan.batal') || $user->bisa('perizinan.batal_aktif');
+        }
+        return in_array($this->status, [self::AKTIF, self::DISETUJUI], true) && $user->bisa('perizinan.batal_aktif');
     }
 }

@@ -119,7 +119,7 @@
             <div class="flex items-center gap-4">
                 <span class="text-xs opacity-70 mono">e-manu</span>
                 <span class="text-xs opacity-50 mono">&copy; <span id="current-year"></span></span>
-                <span class="text-xs opacity-70 mono">v3.0.0</span>
+                <span class="text-xs opacity-70 mono">v4.0.0</span>
             </div>
         </div>
     </footer>

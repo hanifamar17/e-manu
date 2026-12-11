@@ -41,7 +41,7 @@ class PerizinanController extends Controller
         return view('perizinan.form', [
             'durasi' => Perizinan::DURASI,
             'statusPetugas' => Perizinan::STATUS_PETUGAS,
-            'defaultStatusPetugas' => $request->user()->role === 'wali_kelas' ? 'wali_kelas' : 'guru',
+            'defaultStatusPetugas' => $request->user()->bisa('perizinan.acc') ? 'wali_kelas' : 'guru',
             'kelasList' => $this->siswaMaster($master)->pluck('kelas')->unique()
                 ->sortBy(function ($k) {
                     preg_match('/^(XII|XI|X|12|11|10)(?![A-Z0-9])\s*(.*)$/i', trim($k), $m);
@@ -307,7 +307,7 @@ class PerizinanController extends Controller
             'alasan_batal' => ['required', 'string', 'max:200'],
             'dibatalkan_oleh' => ['required', 'string', 'max:100'],
         ]);
-        $role = $request->user()->role;
+        $role = $request->user();
 
         $ok = DB::transaction(function () use ($perizinan, $d, $role) {
             $p = Perizinan::whereKey($perizinan->getKey())->lockForUpdate()->first();

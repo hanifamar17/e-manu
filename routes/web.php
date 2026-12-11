@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Admin\BookingAdminController;
 use App\Http\Controllers\Admin\AkunController;
-use App\Http\Controllers\Admin\KelasAdminController;
 use App\Http\Controllers\Admin\EksporController;
 use App\Http\Controllers\Admin\ImporController;
 use App\Http\Controllers\Admin\KalenderAkademikController;
@@ -18,7 +17,8 @@ use App\Http\Controllers\InventarisController;
 use App\Http\Controllers\BarangPinjamanController;
 use App\Http\Controllers\PeminjamanAsetController as PA;
 
-use App\Http\Middleware\RoleMiddleware;
+use App\Http\Controllers\Admin\PeranController;
+use App\Http\Controllers\Admin\PiketController;
 use Illuminate\Support\Facades\Route;
 
 // Nama route sengaja sama dengan endpoint Flask (blueprint.fungsi)
@@ -45,18 +45,22 @@ Route::prefix('booking-ruangan')->name('booking_ruangan.')->group(function () {
 // --- Langkah 5: jadwal pelajaran (publik). /kelas/<nama> & /hari/<hari> dihapus: landing sudah memuat semua. ---
 Route::get('/jadwal-pelajaran', [JadwalPelajaranController::class, 'index'])->name('jadwal_pelajaran.jadwal_pelajaran_landing');
 
-// Sarpras
-Route::middleware(['auth', RoleMiddleware::class.':admin'])->group(function () {
-    Route::get('inventaris/{inventaris}/hapus', [InventarisController::class, 'konfirmasiHapus'])
-        ->name('inventaris.hapus');
-    Route::resource('inventaris', InventarisController::class)
-        ->parameters(['inventaris' => 'inventaris'])->except('show');
 
-    Route::get('barang-pinjaman/{barang_pinjaman}/hapus', [BarangPinjamanController::class, 'konfirmasiHapus'])
-        ->name('barang_pinjaman.hapus');
-    Route::resource('barang-pinjaman', BarangPinjamanController::class)
-        ->parameters(['barang-pinjaman' => 'barang_pinjaman'])
-        ->names('barang_pinjaman')->except('show');
+// Resource CRUD dengan izin per aksi: {izin}.lihat / .tambah / .ubah / .hapus
+$crud = function (string $uri, string $ctrl, string $izin, string $name, string $param, bool $konfirmasi = false) {
+    $aksi = ['lihat' => ['index'], 'tambah' => ['create', 'store'], 'ubah' => ['edit', 'update'], 'hapus' => ['destroy']];
+    if ($konfirmasi) {
+        Route::get($uri.'/{'.$param.'}/hapus', [$ctrl, 'konfirmasiHapus'])->name($name.'.hapus')->middleware('can:'.$izin.'.hapus');
+    }
+    foreach ($aksi as $a => $only) {
+        Route::resource($uri, $ctrl)->parameters([$uri => $param])->names($name)->only($only)->middleware('can:'.$izin.'.'.$a);
+    }
+};
+
+// Sarpras
+Route::middleware('auth')->group(function () use ($crud) {
+    $crud('inventaris', InventarisController::class, 'inventaris', 'inventaris', 'inventaris', true);
+    $crud('barang-pinjaman', BarangPinjamanController::class, 'barang_pinjaman', 'barang_pinjaman', 'barang_pinjaman', true);
 });
 
 Route::prefix('peminjaman-aset')->name('peminjaman.')->group(function () {
@@ -67,8 +71,9 @@ Route::prefix('peminjaman-aset')->name('peminjaman.')->group(function () {
     Route::post('/submit', [PA::class, 'submit'])->middleware('throttle:10,1')->name('submit');
     // peminjaman internal: semua akun login (data orang dari master data)
     Route::middleware('auth')->group(function () {
-        Route::get('/internal', [PA::class, 'formInternal'])->name('internal');
-        Route::post('/internal/submit', [PA::class, 'submitInternal'])->middleware('throttle:30,1')->name('internal.submit');
+        Route::get('/internal', [PA::class, 'formInternal'])->middleware('can:aset.internal')->name('internal');
+        Route::post('/internal/submit', [PA::class, 'submitInternal'])->middleware(['can:aset.internal', 'throttle:30,1'])->name('internal.submit');
+        // izin dicek di controller: aset.internal ATAU aset.petugas
         Route::get('/api/orang', [PA::class, 'searchOrang'])->middleware('throttle:60,1')->name('orang');
     });
 
@@ -77,12 +82,12 @@ Route::prefix('peminjaman-aset')->name('peminjaman.')->group(function () {
     Route::get('/ringkasan/{peminjaman}/preview', [PA::class, 'preview'])->whereUuid('peminjaman')->name('preview');
 
     // login-only (petugas)
-    Route::middleware(['auth', RoleMiddleware::class.':admin'])->group(function () {
-        Route::get('/riwayat', [PA::class, 'riwayat'])->name('riwayat');
-        Route::post('/ringkasan/{peminjaman}/petugas', [PA::class, 'setPetugas'])->whereUuid('peminjaman')->name('petugas');
-        Route::get('/return', [PA::class, 'returnPage'])->name('return');
-        Route::get('/api/loan', [PA::class, 'apiLoan'])->name('api.loan');
-        Route::post('/return/submit', [PA::class, 'returnSubmit'])->name('return.submit');
+    Route::middleware('auth')->group(function () {
+        Route::get('/riwayat', [PA::class, 'riwayat'])->middleware('can:aset.riwayat')->name('riwayat');
+        Route::post('/ringkasan/{peminjaman}/petugas', [PA::class, 'setPetugas'])->whereUuid('peminjaman')->middleware('can:aset.petugas')->name('petugas');
+        Route::get('/return', [PA::class, 'returnPage'])->middleware('can:aset.kembali')->name('return');
+        Route::get('/api/loan', [PA::class, 'apiLoan'])->middleware('can:aset.kembali')->name('api.loan');
+        Route::post('/return/submit', [PA::class, 'returnSubmit'])->middleware('can:aset.kembali')->name('return.submit');
     });
 });
 
@@ -99,18 +104,18 @@ Route::prefix('perizinan')->name('perizinan.')->group(function () {
     Route::get('/layar/{token}', [PZ::class, 'layar'])->where('token', '[A-Za-z0-9_-]+')->middleware('throttle:30,1')->name('layar');
     Route::get('/layar/{token}/data', [PZ::class, 'layarData'])->where('token', '[A-Za-z0-9_-]+')->middleware('throttle:30,1')->name('layar.data');
 
-    Route::middleware(['auth', RoleMiddleware::class.':guru,wali_kelas,admin'])->group(function () {
-        Route::get('/', [PZ::class, 'index'])->name('index');
-        Route::get('/form', [PZ::class, 'form'])->name('form');
-        Route::post('/form', [PZ::class, 'store'])->middleware('throttle:20,1')->name('store');
-        Route::get('/api/siswa', [PZ::class, 'siswa'])->middleware('throttle:60,1')->name('siswa');
-        Route::get('/api/kelas', [PZ::class, 'siswaKelas'])->middleware('throttle:60,1')->name('kelas');
-        Route::get('/riwayat', [PZ::class, 'riwayat'])->name('riwayat');
-        Route::get('/riwayat/{perizinan}', [PZ::class, 'show'])->name('show');
-        Route::post('/riwayat/{perizinan}/batal', [PZ::class, 'batal'])->name('batal');
+    Route::middleware('auth')->group(function () {
+        Route::get('/', [PZ::class, 'index'])->middleware('can:perizinan.lihat')->name('index');
+        Route::get('/form', [PZ::class, 'form'])->middleware('can:perizinan.buat')->name('form');
+        Route::post('/form', [PZ::class, 'store'])->middleware(['can:perizinan.buat', 'throttle:20,1'])->name('store');
+        Route::get('/api/siswa', [PZ::class, 'siswa'])->middleware(['can:perizinan.buat', 'throttle:60,1'])->name('siswa');
+        Route::get('/api/kelas', [PZ::class, 'siswaKelas'])->middleware(['can:perizinan.buat', 'throttle:60,1'])->name('kelas');
+        Route::get('/riwayat', [PZ::class, 'riwayat'])->middleware('can:perizinan.lihat')->name('riwayat');
+        Route::get('/riwayat/{perizinan}', [PZ::class, 'show'])->middleware('can:perizinan.lihat')->name('show');
+        // batal: izin dicek di controller (perizinan.batal / perizinan.batal_aktif)
+        Route::post('/riwayat/{perizinan}/batal', [PZ::class, 'batal'])->middleware('can:perizinan.lihat')->name('batal');
 
-        // hanya wali kelas (+ admin); menu ACC disembunyikan dari guru
-        Route::middleware(RoleMiddleware::class.':wali_kelas,admin')->group(function () {
+        Route::middleware('can:perizinan.acc')->group(function () {
             Route::get('/acc', [PZ::class, 'acc'])->name('acc');
             Route::post('/riwayat/{perizinan}/setujui', [PZ::class, 'setujui'])->name('setujui');
             Route::post('/riwayat/{perizinan}/tolak', [PZ::class, 'tolak'])->name('tolak');
@@ -118,29 +123,32 @@ Route::prefix('perizinan')->name('perizinan.')->group(function () {
     });
 });
 
-// --- Admin ---
-Route::middleware(['auth', RoleMiddleware::class.':admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('home');
+// --- Admin: tiap rute dijaga izin per aksi (config/izin.php) ---
+Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () use ($crud) {
+    Route::get('/', [DashboardController::class, 'index'])->name('home'); // izin dicek di controller (alihkan ke halaman yang boleh)
 
-    Route::get('/booking', [BookingAdminController::class, 'index'])->name('booking.index');
-    Route::post('/booking/{booking}/setujui', [BookingAdminController::class, 'setujui'])->name('booking.setujui');
-    Route::post('/booking/{booking}/tolak', [BookingAdminController::class, 'tolak'])->name('booking.tolak');
-    Route::delete('/booking/{booking}', [BookingAdminController::class, 'destroy'])->name('booking.destroy');
+    Route::get('/booking', [BookingAdminController::class, 'index'])->middleware('can:booking.lihat')->name('booking.index');
+    Route::post('/booking/{booking}/setujui', [BookingAdminController::class, 'setujui'])->middleware('can:booking.setujui')->name('booking.setujui');
+    Route::post('/booking/{booking}/tolak', [BookingAdminController::class, 'tolak'])->middleware('can:booking.tolak')->name('booking.tolak');
+    Route::delete('/booking/{booking}', [BookingAdminController::class, 'destroy'])->middleware('can:booking.hapus')->name('booking.destroy');
 
-    Route::resource('kalender', KalenderAkademikController::class)->except('show');
-    Route::resource('pengumuman', PengumumanAdminController::class)->parameters(['pengumuman' => 'pengumuman'])->except('show');
+    Route::get('/piket', [PiketController::class, 'index'])->middleware('can:piket.lihat')->name('piket.index');
+    Route::get('/piket/cari', [PiketController::class, 'cari'])->middleware(['can:piket.ubah', 'throttle:60,1'])->name('piket.cari');
+    Route::post('/piket', [PiketController::class, 'store'])->middleware('can:piket.ubah')->name('piket.store');
+    Route::delete('/piket/{piket}', [PiketController::class, 'destroy'])->middleware('can:piket.ubah')->name('piket.destroy');
 
-    Route::get('/impor', [ImporController::class, 'form'])->name('impor.form');
-    Route::post('/impor', [ImporController::class, 'store'])->name('impor.store');
-    Route::get('/impor/template/{type}', [ImporController::class, 'template'])->name('impor.template');
+    $crud('kalender', KalenderAkademikController::class, 'kalender', 'kalender', 'kalender');
+    $crud('pengumuman', PengumumanAdminController::class, 'pengumuman', 'pengumuman', 'pengumuman');
 
-    Route::resource('kelas', KelasAdminController::class)->only(['index', 'edit', 'update'])->parameters(['kelas' => 'kelas']);
+    Route::get('/impor', [ImporController::class, 'form'])->middleware('can:impor.gunakan')->name('impor.form');
+    Route::post('/impor', [ImporController::class, 'store'])->middleware('can:impor.gunakan')->name('impor.store');
+    Route::get('/impor/template/{type}', [ImporController::class, 'template'])->middleware('can:impor.gunakan')->name('impor.template');
 
-    Route::get('akun/{akun}/hapus', [AkunController::class, 'konfirmasiHapus'])->name('akun.hapus');
-    Route::resource('akun', AkunController::class)->parameters(['akun' => 'akun'])->except('show');
+    $crud('akun', AkunController::class, 'akun', 'akun', 'akun', true);
+    $crud('peran', PeranController::class, 'peran', 'peran', 'peran', true);
 
-    Route::get('/ekspor', [EksporController::class, 'index'])->name('ekspor.index');
-    Route::get('/ekspor/{type}', [EksporController::class, 'download'])->name('ekspor.download');
+    Route::get('/ekspor', [EksporController::class, 'index'])->middleware('can:ekspor.unduh')->name('ekspor.index');
+    Route::get('/ekspor/{type}', [EksporController::class, 'download'])->middleware('can:ekspor.unduh')->name('ekspor.download');
 });
 
 Route::middleware('guest')->group(function () {

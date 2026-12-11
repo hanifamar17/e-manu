@@ -26,16 +26,16 @@
   .bk-btn-danger { color: #b3261e; border: 1px solid var(--line); background: #fff; }
   .bk-btn-danger:hover { background: #b3261e; color: #fff; border-color: #b3261e; }
 
-  /* Dropdown aksi (satu menu bersama, posisi fixed supaya tidak terpotong tabel) */
-  .bk-menu { position: fixed; z-index: 60; min-width: 168px; padding: 4px; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.10); }
-  .bk-menu[hidden] { display: none; }
-  .bk-menu form { margin: 0; }
-  .bk-mi { display: block; width: 100%; text-align: left; padding: 10px 12px; font-size: 13px; font-weight: 600; background: none; border: 0; color: var(--ink); cursor: pointer; touch-action: manipulation; }
-  .bk-mi:hover { background: var(--ink); color: var(--paper); }
-  .bk-mi[disabled] { opacity: .4; cursor: not-allowed; pointer-events: none; }
-  .bk-mi-danger { color: #b3261e; }
-  .bk-mi-danger:hover { background: #b3261e; color: #fff; }
-  .bk-mi-sep { height: 1px; margin: 4px 0; background: var(--line); }
+  /* Dropdown aksi */
+#aksiMenu { position: fixed !important; z-index: 60; inset: auto; width: 176px !important; min-width: 0 !important; max-width: calc(100vw - 16px); box-sizing: border-box !important; padding: 4px !important; margin: 0; background: var(--paper); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.10); }
+#aksiMenu[hidden] { display: none !important; }
+#aksiMenu form { display: block !important; width: auto !important; margin: 0 !important; padding: 0 !important; gap: 0 !important; }
+#aksiMenu .bk-mi { display: block !important; width: 100% !important; box-sizing: border-box !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 9px 12px !important; font-size: 13px; line-height: 1.2 !important; font-weight: 600; text-align: left; background: none; border: 0; border-radius: 0; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+#aksiMenu .bk-mi:hover { background: var(--ink); color: var(--paper); }
+#aksiMenu .bk-mi[disabled] { opacity: .4; cursor: not-allowed; pointer-events: none; }
+#aksiMenu .bk-mi-danger { color: #b3261e; }
+#aksiMenu .bk-mi-danger:hover { background: #b3261e; color: #fff; }
+#aksiMenu .bk-mi-sep { height: 1px !important; margin: 4px 0 !important; padding: 0 !important; background: var(--line); }
 
   /* Dialog tolak / hapus */
   .bk-dlg { margin: auto; padding: 0; width: 92vw; max-width: 440px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
@@ -134,7 +134,8 @@
           <td class="py-3 pr-4 align-top bk-c5">@include('partials.pz-badge', ['s' => $b->status === 'pending' ? 'menunggu_acc' : $b->status])</td>
           <td class="py-3 align-top bk-c6 text-right">
             @if ($b->status === 'pending')
-                <button type="button" class="bk-btn bk-btn-line" data-aksi
+                @if (auth()->user()->bisaSalah('booking.setujui','booking.tolak','booking.hapus'))
+<button type="button" class="bk-btn bk-btn-line" data-aksi
                   data-nama="{{ $b->nama_kegiatan }}"
                   data-setujui="{{ route('admin.booking.setujui', $b) }}"
                   data-tolak="{{ route('admin.booking.tolak', $b) }}"
@@ -143,9 +144,12 @@
                   aria-haspopup="menu" aria-expanded="false">
                   Aksi <i class="ph ph-caret-down"></i>
                 </button>
+@endif
               @else
-                <button type="button" class="bk-btn bk-btn-danger" data-hapus-langsung
+                @can('booking.hapus')
+<button type="button" class="bk-btn bk-btn-danger" data-hapus-langsung
                   data-nama="{{ $b->nama_kegiatan }}" data-hapus="{{ route('admin.booking.destroy', $b) }}">Hapus</button>
+@endcan
               @endif
           </td>
         </tr>
@@ -180,7 +184,8 @@
             @if ($b->ada_bentrok ?? false)<div class="text-[12px] font-bold text-red-600 mt-1">Bentrok dengan booking yang sudah disetujui.</div>@endif
       <div class="bk-card-act">
         @if ($b->status === 'pending')
-                <button type="button" class="bk-btn bk-btn-line" data-aksi
+                @if (auth()->user()->bisaSalah('booking.setujui','booking.tolak','booking.hapus'))
+<button type="button" class="bk-btn bk-btn-line" data-aksi
                   data-nama="{{ $b->nama_kegiatan }}"
                   data-setujui="{{ route('admin.booking.setujui', $b) }}"
                   data-tolak="{{ route('admin.booking.tolak', $b) }}"
@@ -189,9 +194,12 @@
                   aria-haspopup="menu" aria-expanded="false">
                   Aksi <i class="ph ph-caret-down"></i>
                 </button>
+@endif
               @else
-                <button type="button" class="bk-btn bk-btn-danger" data-hapus-langsung
+                @can('booking.hapus')
+<button type="button" class="bk-btn bk-btn-danger" data-hapus-langsung
                   data-nama="{{ $b->nama_kegiatan }}" data-hapus="{{ route('admin.booking.destroy', $b) }}">Hapus</button>
+@endcan
               @endif
       </div>
     </div>
@@ -221,13 +229,13 @@
 
 {{-- Dropdown aksi (dipakai bersama semua baris menunggu) --}}
 <div id="aksiMenu" class="bk-menu" role="menu" hidden>
-  <form id="aksiSetujui" data-lock method="POST">
+  <form id="aksiSetujui" data-lock method="POST" @cannot('booking.setujui') style="display:none" @endcannot>
     @csrf
     <button type="submit" id="miSetujui" class="bk-mi" role="menuitem">Setujui</button>
   </form>
-  <button type="button" id="miTolak" class="bk-mi" role="menuitem">Tolak&hellip;</button>
-  <div class="bk-mi-sep"></div>
-  <button type="button" id="miHapus" class="bk-mi bk-mi-danger" role="menuitem">Hapus&hellip;</button>
+  <button type="button" id="miTolak" class="bk-mi" role="menuitem" @cannot('booking.tolak') style="display:none" @endcannot>Tolak&hellip;</button>
+  <div class="bk-mi-sep" @cannot('booking.hapus') style="display:none" @endcannot></div>
+  <button type="button" id="miHapus" class="bk-mi bk-mi-danger" role="menuitem" @cannot('booking.hapus') style="display:none" @endcannot>Hapus&hellip;</button>
 </div>
 
 {{-- Dialog Tolak --}}

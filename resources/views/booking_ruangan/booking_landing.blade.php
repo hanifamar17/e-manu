@@ -63,7 +63,7 @@
     @endforeach
   </nav>
 
-  @if (auth()->check() && auth()->user()->role === 'admin')
+  @if (auth()->check() && auth()->user()->can('booking.lihat'))
   <a href="{{ route('admin.booking.index') }}" class="block mt-6 text-[13px] font-semibold text-[#a8501f] no-underline">Admin: tinjau pengajuan &rarr;</a>
   @endif
 

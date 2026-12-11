@@ -1,20 +1,25 @@
 @php
     $menu = [
-        'Ringkasan' => [['Dashboard', 'ph-squares-four', 'admin.home', 'admin.home']],
-        'Layanan' => [['Booking Ruangan', 'ph-calendar-check', 'admin.booking.index', 'admin.booking.*']],
+        'Ringkasan' => [['Dashboard', 'ph-squares-four', 'admin.home', 'admin.home', 'admin.akses']],
+        'Layanan' => [['Booking Ruangan', 'ph-calendar-check', 'admin.booking.index', 'admin.booking.*', 'booking.lihat'],
+            ['Guru Piket', 'ph-user-list', 'admin.piket.index', 'admin.piket.*', 'piket.lihat'],
+        ],
         'Konten' => [
-            ['Pengumuman', 'ph-megaphone', 'admin.pengumuman.index', 'admin.pengumuman.*'],
-            ['Kalender Akademik', 'ph-calendar-dots', 'admin.kalender.index', 'admin.kalender.*'],
+            ['Pengumuman', 'ph-megaphone', 'admin.pengumuman.index', 'admin.pengumuman.*', 'pengumuman.lihat'],
+            ['Kalender Akademik', 'ph-calendar-dots', 'admin.kalender.index', 'admin.kalender.*', 'kalender.lihat'],
         ],
         'Data' => [
-            ['Impor Data', 'ph-upload-simple', 'admin.impor.form', 'admin.impor.*'],
-            ['Ekspor Data', 'ph-download-simple', 'admin.ekspor.index', 'admin.ekspor.*'],
+            ['Impor Data', 'ph-upload-simple', 'admin.impor.form', 'admin.impor.*', 'impor.gunakan'],
+            ['Ekspor Data', 'ph-download-simple', 'admin.ekspor.index', 'admin.ekspor.*', 'ekspor.unduh'],
         ],
         'Pengaturan' => [
-            ['Kelas & Wali Kelas', 'ph-chalkboard-teacher', 'admin.kelas.index', 'admin.kelas.*'],
-            ['Akun Pengguna', 'ph-users', 'admin.akun.index', 'admin.akun.*'],
+            ['Akun Pengguna', 'ph-users', 'admin.akun.index', 'admin.akun.*', 'akun.lihat'],
+            ['Peran & Hak Akses', 'ph-shield-check', 'admin.peran.index', 'admin.peran.*', 'peran.lihat'],
         ],
     ];
+    $u = auth()->user();
+    // sembunyikan menu tanpa izin; grup kosong ikut hilang
+    $menu = collect($menu)->map(fn ($its) => array_values(array_filter($its, fn ($i) => $u->can($i[4]))))->filter()->all();
 @endphp
 {{-- CSS inline: tidak butuh rebuild Tailwind --}}
 <style>
@@ -37,6 +42,8 @@
   .adm-main .page-title::before{content:"ADMIN";display:block;font-size:12px;line-height:1rem;font-weight:700;letter-spacing:.06em;color:var(--accent);margin-bottom:.25rem}
   /* navigasi lewat sidebar: tombol Kembali disembunyikan, jarak atas judul dirapatkan */
   .adm-main .back-link{display:none !important}
+  /* form tambah/ubah: tombol kembali tetap tampil (class back-form) */
+  .adm-main .back-form + *{margin-top:1.5rem !important}
   .adm-main .back-link + *, .adm-main .back-link + * .page-title{margin-top:0 !important}
   @media (max-width:1023px){
     .adm-side{transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}
@@ -55,7 +62,7 @@
 </header>
 <div id="admTirai" class="adm-veil"></div>
 <aside id="admSide" class="adm-side">
-  <a href="{{ route('admin.home') }}" class="adm-brand">
+  <a href="{{ route($u->rutaAdmin() ?? 'repository') }}" class="adm-brand">
     <span class="font-bold tracking-tight text-[15px]">e-manu</span>
     <span class="text-[var(--ink-faint)]">/</span>
     <span class="mono text-[11px] uppercase tracking-widest text-[var(--ink-soft)]">Admin</span>
@@ -63,7 +70,7 @@
   <nav class="adm-nav">
     @foreach ($menu as $grup => $items)
       <p class="adm-group">{{ $grup }}</p>
-      @foreach ($items as [$label, $icon, $route, $pola])
+      @foreach ($items as [$label, $icon, $route, $pola, $izin])
         <a href="{{ route($route) }}" @class(['adm-link', 'is-active' => request()->routeIs($pola)]) @if (request()->routeIs($pola)) aria-current="page" @endif>
           <i class="ph {{ $icon }} text-base"></i> {{ $label }}
         </a>
@@ -73,11 +80,9 @@
     <a href="{{ route('repository') }}" class="adm-link"><i class="ph ph-arrow-square-out text-base"></i> Repositori</a>
   </nav>
   <div class="adm-foot">
-    <div class="mb-4">
-    <span class="text-sm font-semibold">{{ auth()->user()->nama ?: auth()->user()->username }} </span>
-    <span class="mono text-[11px] text-[var(--ink-soft)]">({{ auth()->user()->username }})</span>
-    </div>
-    
+    <p class="text-sm font-semibold truncate m-0">{{ auth()->user()->nama ?: auth()->user()->username }}</p>
+    <p class="mono text-[11px] text-[var(--ink-soft)] truncate mt-0 mb-1">{{ auth()->user()->username }}</p>
+    <p class="mono text-[10px] uppercase tracking-widest text-[var(--ink-faint)] mt-0 mb-3">{{ $u->namaRole() }}</p>
     <form method="POST" action="{{ route('logout') }}">
       @csrf
       <button type="submit" class="adm-btn"><i class="ph ph-sign-out"></i> Keluar</button>

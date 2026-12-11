@@ -10,8 +10,12 @@
   <div class="flex flex-wrap items-end justify-between gap-3 mt-8 mb-6">
     <h1 class="page-title text-2xl font-bold m-0">Kalender Akademik</h1>
     <div class="flex items-center gap-3 text-sm">
+@can('impor.gunakan')
       <a data-lock class="inline-block px-4 py-2.5 text-sm font-semibold border border-[var(--line)] text-[var(--ink)] cursor-pointer touch-manipulation select-none transition hover:bg-[var(--ink)] hover:text-[var(--paper)] hover:border-[var(--ink)] active:scale-[0.97] active:bg-[var(--ink)] active:text-[var(--paper)]" href="{{ route('admin.impor.form') }}">Impor</a>
+@endcan
+@can('kalender.tambah')
       <a data-lock class="inline-block px-4 py-2.5 bg-[var(--ink)] text-[var(--paper)] font-semibold cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.97] active:bg-[var(--accent)]" href="{{ route('admin.kalender.create') }}">+ Tambah</a>
+@endcan
     </div>
   </div>
 
@@ -36,11 +40,15 @@
             <td class="mono text-xs py-3 pr-4 uppercase">{{ $k->kategori }}</td>
             <td class="py-3">{{ $k->keterangan }}</td>
             <td class="py-3 text-right whitespace-nowrap">
+@can('kalender.ubah')
               <a data-lock class="inline-block py-2 px-1 underline text-xs mr-2 cursor-pointer touch-manipulation select-none transition hover:opacity-70 active:scale-95" href="{{ route('admin.kalender.edit', $k) }}">Edit</a>
+@endcan
+@can('kalender.hapus')
               <form data-lock data-confirm="Hapus?" method="POST" action="{{ route('admin.kalender.destroy', $k) }}" class="inline">
                 @csrf @method('DELETE')
                 <button type="submit" class="inline-block py-2 px-1 text-xs text-red-600 cursor-pointer touch-manipulation select-none transition hover:underline active:scale-95">Hapus</button>
               </form>
+@endcan
             </td>
           </tr>
         @empty

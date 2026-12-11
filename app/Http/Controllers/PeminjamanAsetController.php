@@ -41,6 +41,7 @@ class PeminjamanAsetController extends Controller
     // ---------- autocomplete orang (master data, wajib login) ----------
     public function searchOrang(Request $r, MasterData $master): JsonResponse
     {
+        abort_unless($r->user()?->bisaSalah('aset.internal', 'aset.petugas'), 403);
         $q = trim((string) $r->query('q', ''));
         $petugas = $r->query('tipe') === 'petugas';
         if (mb_strlen($q) < 3) {
@@ -298,7 +299,7 @@ class PeminjamanAsetController extends Controller
     {
         $peminjaman->load('items');
         // halaman publik: samarkan no. identitas, petugas login lihat penuh
-        $noIdentitas = auth()->user()?->hasRole('admin')
+        $noIdentitas = auth()->user()?->can('aset.petugas')
             ? $peminjaman->no_identitas
             : Str::mask((string) $peminjaman->no_identitas, '*', 0, -4);
 

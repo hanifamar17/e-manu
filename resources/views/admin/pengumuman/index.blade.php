@@ -8,7 +8,9 @@
   </a>
   <div class="flex flex-wrap items-end justify-between gap-3 mt-8 mb-6">
     <h1 class="page-title text-2xl font-bold m-0">Pengumuman</h1>
+@can('pengumuman.tambah')
     <a data-lock class="inline-block px-4 py-2.5 bg-[var(--ink)] text-[var(--paper)] text-sm font-semibold cursor-pointer touch-manipulation select-none transition hover:bg-[var(--accent)] active:scale-[0.97] active:bg-[var(--accent)]" href="{{ route('admin.pengumuman.create') }}">+ Tambah</a>
+@endcan
   </div>
 
   @include('partials.flash')
@@ -31,11 +33,15 @@
             </td>
             <td class="mono text-xs py-3 pr-4 whitespace-nowrap hidden sm:table-cell">{{ $p->updated_at->translatedFormat('j M Y, H:i') }}</td>
             <td class="py-3 text-right whitespace-nowrap">
+@can('pengumuman.ubah')
               <a data-lock class="inline-block py-2 px-1 underline text-xs mr-2 cursor-pointer touch-manipulation select-none transition hover:opacity-70 active:scale-95" href="{{ route('admin.pengumuman.edit', $p) }}">Edit</a>
+@endcan
+@can('pengumuman.hapus')
               <form data-lock data-confirm="Hapus pengumuman ini?" method="POST" action="{{ route('admin.pengumuman.destroy', $p) }}" class="inline">
                 @csrf @method('DELETE')
                 <button type="submit" class="inline-block py-2 px-1 text-xs text-red-600 cursor-pointer touch-manipulation select-none transition hover:underline active:scale-95">Hapus</button>
               </form>
+@endcan
             </td>
           </tr>
         @empty
